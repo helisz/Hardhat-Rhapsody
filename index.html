@@ -32,7 +32,8 @@
           <div class="hud-row">
             <div class="hud-pill hp-pill">
               <span class="label">HP</span>
-              <span id="hud-hp" class="value">5/5</span>
+              <span id="hud-hp" class="value">10/10</span>
+              <span id="hud-shield" class="sub-label hidden" style="color: #38bdf8; font-weight: 900">SHD 0</span>
             </div>
             <div class="hud-pill wave-pill">
               <span id="hud-wave" class="value">WAVE 1</span>
@@ -78,17 +79,17 @@
           </div>
         </main>
 
-        <!-- Mobile Thumb Control Deck (2 Skills Only) -->
+        <!-- Mobile Thumb Control Deck (Left BIG Uppercut, Right Skill!) -->
         <footer id="mobile-controls" class="mobile-controls hidden">
-          <button id="btn-skill" class="ctrl-btn skill-btn" disabled>
-            <div id="skill-btn-title" class="btn-title">⚡ 震地波</div>
-            <div id="skill-energy-text" class="btn-sub">25%</div>
-            <div id="skill-energy-bar" class="btn-fill"></div>
+          <button id="btn-smash" class="ctrl-btn smash-btn">
+            <div id="smash-btn-title" class="btn-title">UPPERCUT</div>
+            <div id="smash-status-text" class="btn-sub">TAP / SWIPE UP</div>
           </button>
 
-          <button id="btn-smash" class="ctrl-btn smash-btn">
-            <div id="smash-btn-title" class="btn-title">💪 UPPERCUT</div>
-            <div id="smash-status-text" class="btn-sub">TAP / SWIPE UP</div>
+          <button id="btn-skill" class="ctrl-btn skill-btn" disabled>
+            <div id="skill-btn-title" class="btn-title">QUAKE</div>
+            <div id="skill-energy-text" class="btn-sub">25%</div>
+            <div id="skill-energy-bar" class="btn-fill"></div>
           </button>
         </footer>
 
@@ -154,20 +155,20 @@
         <!-- Workshop Modal -->
         <section id="screen-workshop" class="overlay-screen hidden">
           <div class="modal-header">
-            <h2>🏗️ 工地工坊</h2>
+            <h2 id="ui-ws-title">SITE WORKSHOP</h2>
             <div style="display: flex; gap: 6px">
               <div class="meta-chip">🔩 <strong id="ws-scrap">0</strong></div>
               <div class="meta-chip">📐 <strong id="ws-bp">0</strong></div>
             </div>
           </div>
           <div class="scroll-body">
-            <div class="section-label">基建天赋（永久生效）</div>
+            <div id="ui-ws-talents" class="section-label">PERMANENT SITE TALENTS</div>
             <div id="talent-list" class="talent-list"></div>
 
-            <div class="section-label" style="margin-top: 16px">钢筋锻造与图纸精炼</div>
+            <div id="ui-ws-refines" class="section-label" style="margin-top: 16px">REBAR FORGE &amp; REFINE</div>
             <div id="ws-rebar-list" class="talent-list"></div>
 
-            <div class="section-label" style="margin-top: 16px">破拆球特效皮肤</div>
+            <div id="ui-ws-skins" class="section-label" style="margin-top: 16px">WRECKING BALL SKINS</div>
             <div id="ws-skin-list" class="speed-grid" style="grid-template-columns: repeat(2, 1fr)"></div>
           </div>
           <button id="btn-workshop-back" class="primary-btn">返回工地入口</button>
@@ -176,8 +177,8 @@
         <!-- Achievements Modal -->
         <section id="screen-achievements" class="overlay-screen hidden">
           <div class="modal-header">
-            <h2>🏆 工地成就墙</h2>
-            <button id="btn-ach-back" class="buy-btn">返回</button>
+            <h2 id="ui-ach-title">SITE TROPHIES</h2>
+            <button id="btn-ach-back" class="buy-btn">BACK</button>
           </div>
           <div class="scroll-body">
             <div id="ach-list" class="talent-list"></div>
@@ -187,20 +188,20 @@
         <!-- Stats & Run History Modal -->
         <section id="screen-stats" class="overlay-screen hidden">
           <div class="modal-header">
-            <h2>📊 工地战报 &amp; TOP 5</h2>
-            <button id="btn-stats-back" class="buy-btn">返回</button>
+            <h2 id="ui-stats-title">SITE RECORDS &amp; TOP 5</h2>
+            <button id="btn-stats-back" class="buy-btn">BACK</button>
           </div>
           <div class="summary-grid">
             <div class="summary-item">
-              <span>累计拆砖</span>
+              <span id="ui-stat-bricks-lbl">BRICKS SMASHED</span>
               <strong id="stat-bricks">0</strong>
             </div>
             <div class="summary-item">
-              <span>击破 Boss</span>
+              <span id="ui-stat-bosses-lbl">BOSSES DEFEATED</span>
               <strong id="stat-bosses">0</strong>
             </div>
           </div>
-          <div class="section-label">历史最佳施工记录</div>
+          <div id="ui-best-runs-lbl" class="section-label">TOP 5 DEMOLITION RUNS</div>
           <div class="scroll-body">
             <div id="history-list" class="talent-list"></div>
           </div>
@@ -218,29 +219,29 @@
         <!-- Game Over Modal (Frosted Glass) -->
         <section id="screen-gameover" class="overlay-screen modal-backdrop hidden">
           <div class="modal-card">
-            <div class="hazard-banner danger">🚨 防线失守 · 施工中止 🚨</div>
-            <h2 class="modal-title">本局结算</h2>
+            <div id="ui-go-banner" class="hazard-banner danger">PERIMETER BREACHED · RUN ENDED</div>
+            <h2 id="ui-go-title" class="modal-title">SHIFT SUMMARY</h2>
             <div class="summary-grid">
               <div class="summary-item">
-                <span>抵达波次</span>
+                <span id="ui-go-wave-lbl">WAVE REACHED</span>
                 <strong id="go-wave">1</strong>
               </div>
               <div class="summary-item">
-                <span>总得分</span>
+                <span id="ui-go-score-lbl">TOTAL SCORE</span>
                 <strong id="go-score">0</strong>
               </div>
               <div class="summary-item">
-                <span>回收废铁</span>
+                <span id="ui-go-scrap-lbl">SCRAP EARNED</span>
                 <strong id="go-scrap">+0</strong>
               </div>
               <div class="summary-item">
-                <span>获得图纸</span>
+                <span id="ui-go-bp-lbl">BLUEPRINTS</span>
                 <strong id="go-bp">+0</strong>
               </div>
             </div>
             <div class="action-stack">
-              <button id="btn-retry" class="primary-btn">🔨 再来一局</button>
-              <button id="btn-go-home" class="secondary-btn">🏗️ 返回工坊强化</button>
+              <button id="btn-retry" class="primary-btn">PLAY AGAIN</button>
+              <button id="btn-go-home" class="secondary-btn">RETURN TO WORKSHOP</button>
             </div>
           </div>
         </section>
@@ -248,21 +249,29 @@
         <!-- Basic Pause Menu Modal (Floating Frosted Glass) -->
         <section id="screen-pause" class="overlay-screen modal-backdrop hidden">
           <div class="modal-card">
-            <div id="ui-pause-banner" class="hazard-banner">⏸️ SITE PAUSED ⏸️</div>
+            <div id="ui-pause-banner" class="hazard-banner">SITE PAUSED</div>
             <h2 id="ui-pause-title" class="modal-title">GAME MENU</h2>
 
             <div class="rebar-selector-card">
               <div id="ui-game-speed" class="section-label">GAME SPEED</div>
               <div id="pause-speed-row" class="speed-grid"></div>
+              <div class="vol-control">
+                <label><span id="ui-bgm-vol-lbl">BGM VOLUME</span> <strong id="bgm-vol-val">42%</strong></label>
+                <input id="slider-bgm" type="range" min="0" max="100" value="42" />
+              </div>
+              <div class="vol-control">
+                <label><span id="ui-sfx-vol-lbl">SFX VOLUME</span> <strong id="sfx-vol-val">75%</strong></label>
+                <input id="slider-sfx" type="range" min="0" max="100" value="75" />
+              </div>
             </div>
 
-            <div class="action-stack" style="margin-top: 8px">
-              <button id="btn-resume" class="primary-btn">▶ RESUME</button>
-              <button id="btn-restart" class="secondary-btn">🔄 RESTART RUN</button>
-              <button id="btn-pause-mute" class="secondary-btn">🔊 SOUND: ON</button>
-              <button id="btn-pause-lang" class="secondary-btn">🌐 LANG: EN / 中文</button>
-              <button id="btn-pause-dev" class="secondary-btn">🛠️ DEVELOPER MODE</button>
-              <button id="btn-pause-home" class="secondary-btn">🏠 MAIN MENU</button>
+            <div class="action-stack" style="margin-top: 4px">
+              <button id="btn-resume" class="primary-btn">RESUME</button>
+              <button id="btn-restart" class="secondary-btn">RESTART RUN</button>
+              <button id="btn-pause-mute" class="secondary-btn">AUDIO: ON</button>
+              <button id="btn-pause-lang" class="secondary-btn">LANG: EN / 中文</button>
+              <button id="btn-pause-dev" class="secondary-btn">DEVELOPER MODE</button>
+              <button id="btn-pause-home" class="secondary-btn">MAIN MENU</button>
             </div>
           </div>
         </section>
@@ -270,32 +279,35 @@
         <!-- Developer Mode Menu Modal -->
         <section id="screen-dev" class="overlay-screen hidden">
           <div class="modal-header">
-            <h2>🛠️ 开发者模式</h2>
-            <button id="btn-dev-close" class="buy-btn">完成并返回</button>
+            <h2 id="ui-dev-title">DEVELOPER MODE</h2>
+            <button id="btn-dev-close" class="buy-btn">DONE</button>
           </div>
           <div class="scroll-body dev-body">
             <div class="dev-section">
-              <div class="section-label">核心开关 &amp; 游戏速度</div>
+              <div class="section-label" id="ui-dev-sec-core">CORE SWITCHES &amp; SPEED</div>
               <div class="dev-row">
-                <button id="dev-toggle-god" class="dev-chip active">🛡️ 无敌(无限HP): 开</button>
-                <button id="dev-toggle-bottom" class="dev-chip">🧱 触底: Game Over</button>
-                <button id="dev-fill-energy" class="dev-chip">⚡ 满战技能量</button>
-                <button id="dev-spawn-capsule" class="dev-chip">💊 掉落胶囊</button>
-                <button id="dev-clear-wave" class="dev-chip">🧹 一键清波</button>
+                <button id="dev-toggle-god" class="dev-chip">GOD MODE: OFF</button>
+                <button id="dev-toggle-bottom" class="dev-chip">BOTTOM: GAME OVER</button>
+                <button id="dev-fill-energy" class="dev-chip">FULL ENERGY</button>
+                <button id="dev-spawn-capsule" class="dev-chip">SPAWN ITEM</button>
+                <button id="dev-clear-wave" class="dev-chip">CLEAR WAVE</button>
               </div>
               <div id="dev-speed-row" class="speed-grid" style="margin-top: 8px"></div>
-              <div class="section-label" style="margin-top: 10px">砖块血量倍率（实时缩放）</div>
+              <div class="section-label" style="margin-top: 10px" id="ui-dev-hp-mult">BRICK HP MULTIPLIER</div>
               <div id="dev-hp-mult-row" class="speed-grid" style="grid-template-columns: repeat(4, 1fr)"></div>
+              <div class="section-label" style="margin-top: 10px" id="ui-dev-tod">SKY TIME-OF-DAY</div>
+              <div id="dev-tod-row" class="speed-grid" style="grid-template-columns: repeat(5, 1fr)"></div>
             </div>
 
             <div class="dev-section">
-              <div class="section-label">快捷跳波 / Boss 调试 / 资源</div>
+              <div class="section-label" id="ui-dev-sec-wave">WAVE / BOSS / RESOURCES</div>
               <div class="dev-row">
-                <button id="dev-wave-next" class="dev-chip">⏭️ 下一波</button>
-                <button id="dev-boss-5" class="dev-chip">🤖 第5波·盾构机</button>
-                <button id="dev-boss-10" class="dev-chip">🏗️ 第10波·塔吊</button>
-                <button id="dev-boss-15" class="dev-chip">🔨 第15波·打桩机</button>
-                <button id="dev-add-res" class="dev-chip">🔩 +500废铁 / +5图纸</button>
+                <button id="dev-wave-next" class="dev-chip">NEXT WAVE</button>
+                <button id="dev-boss-5" class="dev-chip">W5 TUNNELER</button>
+                <button id="dev-boss-10" class="dev-chip">W10 CRANE</button>
+                <button id="dev-boss-15" class="dev-chip">W15 PILE DRIVER</button>
+                <button id="dev-add-res" class="dev-chip">+500 SCRAP / +5 BP</button>
+                <button id="dev-reset-save" class="dev-chip danger">RESET TROPHIES &amp; WORKSHOP</button>
               </div>
             </div>
 

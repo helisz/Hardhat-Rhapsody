@@ -16,6 +16,7 @@ const DEFAULT_PROGRESS: MetaProgress = {
   selectedBallSkin: 'steel',
   talents: {
     vitality: 0,
+    shield: 0,
     power: 0,
     energy: 0,
     scrap_luck: 0,
@@ -24,7 +25,17 @@ const DEFAULT_PROGRESS: MetaProgress = {
   achievements: [],
   claimedAchievements: [],
   soundMuted: false,
+  bgmVolume: 0.42,
+  sfxVolume: 0.75,
+  timeScale: 1,
+  infiniteHp: false,
+  brickBottomAction: 'gameover',
+  brickHpMult: 1,
 };
+
+export function createFreshProgress(): MetaProgress {
+  return structuredClone(DEFAULT_PROGRESS);
+}
 
 export function loadProgress(): MetaProgress {
   try {
@@ -49,6 +60,12 @@ export function loadProgress(): MetaProgress {
       },
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
       claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
+      bgmVolume: typeof parsed.bgmVolume === 'number' ? parsed.bgmVolume : DEFAULT_PROGRESS.bgmVolume,
+      sfxVolume: typeof parsed.sfxVolume === 'number' ? parsed.sfxVolume : DEFAULT_PROGRESS.sfxVolume,
+      timeScale: typeof parsed.timeScale === 'number' ? parsed.timeScale : 1,
+      infiniteHp: typeof parsed.infiniteHp === 'boolean' ? parsed.infiniteHp : false,
+      brickBottomAction: parsed.brickBottomAction === 'reset_top' ? 'reset_top' : 'gameover',
+      brickHpMult: typeof parsed.brickHpMult === 'number' ? parsed.brickHpMult : 1,
     };
   } catch {
     return structuredClone(DEFAULT_PROGRESS);

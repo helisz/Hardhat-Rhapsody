@@ -31,10 +31,10 @@ export const BASE_BALL_SPEED = 560;
 export const MAX_BALL_SPEED = 1040;
 export const MIN_BALL_VY = 190;
 
-export const BASE_SMASH_WINDOW = 68; // vertical distance above rebar top
-export const BASE_SMASH_COOLDOWN = 0.72; // seconds
+export const BASE_SMASH_WINDOW = 104; // generous vertical window above rebar top
+export const BASE_SMASH_COOLDOWN = 0.65; // seconds
 export const SMASH_LIFT_PX = 24;
-export const SMASH_SPEED_MULT = 1.42;
+export const SMASH_SPEED_MULT = 1.48;
 
 export const REBAR_CONFIGS: Record<RebarId, RebarConfig> = {
   standard: {
@@ -372,16 +372,24 @@ export const WORKSHOP_TALENTS: WorkshopTalent[] = [
   {
     id: 'vitality',
     name: '钢筋护体',
-    desc: '每级增加初始最大生命 +1',
-    maxLevel: 4,
+    desc: '每级增加初始最大生命 +2（初始 10 HP）',
+    maxLevel: 5,
     baseCost: 30,
     costStep: 35,
   },
   {
+    id: 'shield',
+    name: '工地护盾',
+    desc: '每级增加 1 层可充能能量护盾（每过一波回复 1 层）',
+    maxLevel: 5,
+    baseCost: 40,
+    costStep: 45,
+  },
+  {
     id: 'power',
     name: '百炼锻打',
-    desc: '每级增加破拆球基础伤害 +0.5（重击翻倍）',
-    maxLevel: 4,
+    desc: '每级增加破拆球基础伤害 +0.5（重击 2.5 倍）',
+    maxLevel: 5,
     baseCost: 45,
     costStep: 50,
   },
@@ -389,7 +397,7 @@ export const WORKSHOP_TALENTS: WorkshopTalent[] = [
     id: 'energy',
     name: '工业电容',
     desc: '每级加快战技能量获取 +20%',
-    maxLevel: 4,
+    maxLevel: 5,
     baseCost: 35,
     costStep: 40,
   },
@@ -397,7 +405,7 @@ export const WORKSHOP_TALENTS: WorkshopTalent[] = [
     id: 'scrap_luck',
     name: '废品回收站',
     desc: '每级增加局内废铁获取 +25%',
-    maxLevel: 4,
+    maxLevel: 5,
     baseCost: 40,
     costStep: 45,
   },

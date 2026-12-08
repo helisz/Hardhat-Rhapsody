@@ -140,7 +140,18 @@ export type HazardBulletKind =
   | 'crane_bolt'
   | 'crane_rivet'
   | 'steam_orb'
-  | 'quake_shard';
+  | 'quake_shard'
+  | 'brick_mortar'
+  | 'brick_chunk'
+  | 'brick_spark';
+
+export interface VerticalLaser {
+  x: number;
+  width: number;
+  warnTimer: number; // >0 = red telegraph
+  activeTimer: number; // >0 = live lethal laser
+  hitPlayer: boolean;
+}
 
 export interface FallingHazard {
   id: number;
@@ -224,11 +235,19 @@ export interface MetaProgress {
   achievements: string[];
   claimedAchievements: string[];
   soundMuted: boolean;
+  bgmVolume: number; // 0..1
+  sfxVolume: number; // 0..1
+  timeScale: number;
+  infiniteHp: boolean;
+  brickBottomAction: 'gameover' | 'reset_top';
+  brickHpMult: number;
 }
 
 export interface HudSnapshot {
   hp: number;
   maxHp: number;
+  shield: number;
+  maxShield: number;
   wave: number;
   score: number;
   scrapEarned: number;

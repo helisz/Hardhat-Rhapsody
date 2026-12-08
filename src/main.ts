@@ -11,7 +11,8 @@ import {
   WORKSHOP_TALENTS,
 } from './game/config';
 import { sound } from './game/audio';
-import { loadProgress, saveProgress } from './game/storage';
+import { createFreshProgress, loadProgress, saveProgress } from './game/storage';
+import { iconImg } from './game/icons';
 import {
   ACH_EN,
   AFFIX_EN,
@@ -35,6 +36,8 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 let progress: MetaProgress = loadProgress();
 sound.muted = progress.soundMuted;
+sound.bgmVolume = progress.bgmVolume;
+sound.sfxVolume = progress.sfxVolume;
 
 const hudTop = $<HTMLElement>('hud-top');
 const mobileControls = $<HTMLElement>('mobile-controls');
@@ -138,40 +141,81 @@ function applyStaticTranslations(): void {
   $('ui-lbl-bp').textContent = t('blueprints');
   $('ui-lbl-best').textContent = t('bestWave');
   $('ui-select-rebar').textContent = t('selectRebar');
-  $('btn-start').textContent = t('startBtn');
-  $('btn-deploy').textContent = t('deployBtn');
+  $('btn-start').innerHTML = `${iconImg('hammer', 20)}${t('startBtn')}`;
+  $('btn-deploy').innerHTML = `${iconImg('hammer', 20)}${t('deployBtn')}`;
   $('btn-select-back').textContent = t('back');
-  $('btn-workshop').textContent = t('workshopBtn');
-  $('btn-achievements').textContent = t('achBtn');
-  $('btn-stats').textContent = t('statsBtn');
-  $('btn-controls').textContent = t('controlsBtn');
+  $('btn-workshop').innerHTML = `${iconImg('wrench', 15)}${t('workshopBtn')}`;
+  $('btn-achievements').innerHTML = `${iconImg('trophy', 15)}${t('achBtn')}`;
+  $('btn-stats').innerHTML = `${iconImg('chart', 15)}${t('statsBtn')}`;
+  $('btn-controls').innerHTML = `${iconImg('gamepad', 15)}${t('controlsBtn')}`;
   $('ui-controls-title').textContent = t('controlsTitle');
   $('tab-ctrl-mobile').textContent = t('tabMobile');
   $('tab-ctrl-pc').textContent = t('tabPc');
   $('btn-controls-close').textContent = t('back');
   $('touch-hint').textContent = t('touchHint');
-  $('smash-btn-title').textContent = t('smashTitle');
+  $('smash-btn-title').innerHTML = `${iconImg('uppercut', 16)}${t('smashTitle')}`;
+  $('btn-pause').innerHTML = iconImg('pause', 16);
+  $('btn-dev').innerHTML = iconImg('dev', 15);
   $('ui-pause-banner').textContent = t('pauseBanner');
   $('ui-pause-title').textContent = t('pauseTitle');
   $('ui-game-speed').textContent = t('gameSpeed');
+  $('ui-bgm-vol-lbl').textContent = t('bgmVol');
+  $('ui-sfx-vol-lbl').textContent = t('sfxVol');
   $('btn-resume').textContent = t('resumeBtn');
   $('btn-restart').textContent = t('restartBtn');
-  $('btn-pause-mute').textContent = progress.soundMuted ? t('soundOff') : t('soundOn');
-  $('btn-pause-lang').textContent = t('langToggle');
-  $('btn-pause-dev').textContent = t('devBtn');
+  $('btn-pause-mute').innerHTML = `${iconImg('sound', 15)}${progress.soundMuted ? t('soundOff') : t('soundOn')}`;
+  $('btn-pause-lang').innerHTML = `${iconImg('globe', 15)}${t('langToggle')}`;
+  $('btn-pause-dev').innerHTML = `${iconImg('dev', 15)}${t('devBtn')}`;
   $('btn-pause-home').textContent = t('homeBtn');
-  $('btn-lang-title').textContent = getLang() === 'en' ? '🌐 中文' : '🌐 EN';
-  $('btn-retry').textContent = t('retryBtn');
-  $('btn-go-home').textContent = t('goHomeBtn');
+  $('btn-lang-title').innerHTML = `${iconImg('globe', 14)}${getLang() === 'en' ? '中文' : 'EN'}`;
+  $('ui-ws-title').innerHTML = `${iconImg('wrench', 18)}${t('workshopTitle')}`;
+  $('ui-ws-talents').textContent = t('talentsHeader');
+  $('ui-ws-refines').textContent = t('rebarRefineHeader');
+  $('ui-ws-skins').textContent = t('skinHeader');
+  $('ui-ach-title').innerHTML = `${iconImg('trophy', 18)}${t('achTitle')}`;
+  $('ui-stats-title').innerHTML = `${iconImg('chart', 18)}${t('statsTitle')}`;
+  $('ui-stat-bricks-lbl').textContent = t('totalBricks');
+  $('ui-stat-bosses-lbl').textContent = t('totalBosses');
+  $('ui-best-runs-lbl').textContent = t('bestRuns');
+  $('ui-go-banner').textContent = t('goBanner');
+  $('ui-go-title').textContent = t('goTitle');
+  $('ui-go-wave-lbl').textContent = t('goWave');
+  $('ui-go-score-lbl').textContent = t('goScore');
+  $('ui-go-scrap-lbl').textContent = t('goScrap');
+  $('ui-go-bp-lbl').textContent = t('goBp');
+  $('btn-retry').innerHTML = `${iconImg('hammer', 17)}${t('retryBtn')}`;
+  $('btn-go-home').innerHTML = `${iconImg('wrench', 17)}${t('goHomeBtn')}`;
   $('btn-workshop-back').textContent = t('backHome');
   $('btn-ach-back').textContent = t('back');
   $('btn-stats-back').textContent = t('back');
+  $('ui-dev-title').innerHTML = `${iconImg('dev', 18)}${t('devTitle')}`;
   $('btn-dev-close').textContent = t('devClose');
+  $('ui-dev-sec-core').textContent = pick('CORE SWITCHES & SPEED', '核心开关 & 游戏速度');
+  $('ui-dev-hp-mult').textContent = pick('BRICK HP MULTIPLIER', '砖块血量倍率（实时缩放）');
+  $('ui-dev-tod').textContent = pick('SKY TIME-OF-DAY', '天空时段光线预览');
+  $('ui-dev-sec-wave').textContent = pick('WAVE / BOSS / RESOURCES', '跳波 / BOSS 调试 / 资源重置');
+  $('dev-fill-energy').textContent = pick('FULL ENERGY', '满战技能量');
+  $('dev-spawn-capsule').textContent = pick('RANDOM ITEM', '随机掉落道具');
+  $('dev-clear-wave').textContent = pick('CLEAR WAVE', '一键清波');
+  $('dev-wave-next').textContent = pick('NEXT WAVE', '下一波');
+  $('dev-boss-5').textContent = pick('W5 TUNNELER', '第5波·盾构机');
+  $('dev-boss-10').textContent = pick('W10 CRANE', '第10波·塔吊');
+  $('dev-boss-15').textContent = pick('W15 PILE DRIVER', '第15波·打桩机');
+  $('dev-add-res').textContent = pick('+500 SCRAP / +5 BP', '+500废铁 / +5图纸');
+  $('dev-reset-save').innerHTML = `${iconImg('reset', 13)}${t('devReset')}`;
+  btnSpeed.textContent = `${engine.getTimeScale()}x`;
 }
 
 function updateHud(hud: HudSnapshot): void {
   lastHudWave = hud.wave;
   $('hud-hp').textContent = hud.maxHp >= 9999 ? '∞' : `${hud.hp}/${hud.maxHp}`;
+  const shdEl = $('hud-shield');
+  if (hud.maxShield > 0) {
+    shdEl.classList.remove('hidden');
+    shdEl.innerHTML = `${iconImg('shield', 11)}${hud.shield}/${hud.maxShield}`;
+  } else {
+    shdEl.classList.add('hidden');
+  }
   $('hud-wave').textContent = `WAVE ${hud.wave}`;
   $('hud-formation').textContent = hud.formationName;
   $('hud-score').textContent = hud.score.toLocaleString();
@@ -238,9 +282,9 @@ function updateHud(hud: HudSnapshot): void {
     bossBar.classList.add('hidden');
   }
 
-  // Skill button (dynamic per rebar!)
+  // Skill button (dynamic per rebar + Canvas icon!)
   const activeRebarCfg = rebarText(hud.rebarId);
-  $('skill-btn-title').textContent = activeRebarCfg.skillName;
+  $('skill-btn-title').innerHTML = `${iconImg('skill', 15)}${activeRebarCfg.skillName.replace(/^[^\w\u4e00-\u9fa5]+/, '')}`;
   $('skill-energy-text').textContent = hud.skillEnergy >= 100 ? t('skillReady') : `${hud.skillEnergy}%`;
   $('skill-energy-bar').style.width = `${hud.skillEnergy}%`;
   btnSkill.disabled = hud.skillEnergy < 100;
@@ -667,9 +711,9 @@ const endPointer = (e: PointerEvent) => {
   }
 
   if (activePointerId !== e.pointerId) return;
-  // Quick tap on canvas launches ball or triggers uppercut
+  // Tap on mobile ONLY launches waiting ball (never triggers Uppercut — use Swipe Up or Left UPPERCUT button!)
   if (!pointerSwipedUp && Math.abs(e.clientY - pointerStartY) < 12) {
-    engine.triggerUppercut(false);
+    engine.launchBallIfWaiting();
   }
   activePointerId = null;
 };
@@ -693,6 +737,8 @@ btnSkill.addEventListener('click', () => engine.triggerActiveSkill());
 
 function setGameSpeed(scale: number): void {
   engine.setTimeScale(scale);
+  progress.timeScale = scale;
+  saveProgress(progress);
   btnSpeed.textContent = `${scale}x`;
   renderSpeedRows();
 }
@@ -719,7 +765,13 @@ function openPauseMenu(): void {
   if (!engine.isRunning()) return;
   engine.setPaused(true);
   screenDev.classList.add('hidden');
-  $('btn-pause-mute').textContent = progress.soundMuted ? '🔇 音效：关闭' : '🔊 音效：开启';
+  const bgmSlider = $<HTMLInputElement>('slider-bgm');
+  const sfxSlider = $<HTMLInputElement>('slider-sfx');
+  bgmSlider.value = String(Math.round(progress.bgmVolume * 100));
+  sfxSlider.value = String(Math.round(progress.sfxVolume * 100));
+  $('bgm-vol-val').textContent = `${bgmSlider.value}%`;
+  $('sfx-vol-val').textContent = `${sfxSlider.value}%`;
+  applyStaticTranslations();
   renderSpeedRows();
   screenPause.classList.remove('hidden');
 }
@@ -731,15 +783,21 @@ function closePauseMenu(): void {
   }
 }
 
+let devResetArmed = false;
+
 function renderDevMenu(): void {
+  devResetArmed = false;
+  applyStaticTranslations();
   const godBtn = $<HTMLButtonElement>('dev-toggle-god');
   const godOn = engine.isInfiniteHp();
-  godBtn.textContent = godOn ? '🛡️ 无敌(无限HP): 开' : '🛡️ 无敌(无限HP): 关';
+  godBtn.textContent = godOn ? pick('GOD MODE: ON', '无敌(无限HP): 开') : pick('GOD MODE: OFF', '无敌(无限HP): 关');
   godBtn.classList.toggle('active', godOn);
 
   const bottomBtn = $<HTMLButtonElement>('dev-toggle-bottom');
   const resetTop = engine.getBrickBottomAction() === 'reset_top';
-  bottomBtn.textContent = resetTop ? '🧱 触底: 退回顶部' : '🧱 触底: Game Over';
+  bottomBtn.textContent = resetTop
+    ? pick('BOTTOM: RESET TOP', '触底: 退回顶部')
+    : pick('BOTTOM: GAME OVER', '触底: Game Over');
   bottomBtn.classList.toggle('active', resetTop);
 
   renderSpeedRows();
@@ -753,9 +811,32 @@ function renderDevMenu(): void {
     btn.textContent = `HP ${mult}x`;
     btn.addEventListener('click', () => {
       engine.setBrickHpMult(mult);
+      progress.brickHpMult = mult;
+      saveProgress(progress);
       renderDevMenu();
     });
     hpMultRow.appendChild(btn);
+  }
+
+  // Sky Time-of-Day override selector
+  const todRow = $('dev-tod-row');
+  todRow.innerHTML = '';
+  const todOptions = [
+    { v: -1, l: pick('AUTO', '自动') },
+    { v: 0, l: pick('AM', '清晨') },
+    { v: 1, l: pick('NOON', '正午') },
+    { v: 2, l: pick('DUSK', '黄昏') },
+    { v: 3, l: pick('NIGHT', '深夜') },
+  ];
+  for (const opt of todOptions) {
+    const btn = document.createElement('button');
+    btn.className = `speed-chip ${engine.getTimeOfDayOverride() === opt.v ? 'active' : ''}`;
+    btn.textContent = opt.l;
+    btn.addEventListener('click', () => {
+      engine.setTimeOfDayOverride(opt.v);
+      renderDevMenu();
+    });
+    todRow.appendChild(btn);
   }
 
   // Affixes
@@ -900,16 +981,57 @@ $('btn-pause-home').addEventListener('click', () => {
   renderTitleScreen();
 });
 
-// Dev menu buttons
+// Volume sliders (persisted to localStorage)
+$<HTMLInputElement>('slider-bgm').addEventListener('input', (e) => {
+  const val = Number((e.target as HTMLInputElement).value);
+  $('bgm-vol-val').textContent = `${val}%`;
+  progress.bgmVolume = val / 100;
+  sound.bgmVolume = progress.bgmVolume;
+  saveProgress(progress);
+});
+$<HTMLInputElement>('slider-sfx').addEventListener('input', (e) => {
+  const val = Number((e.target as HTMLInputElement).value);
+  $('sfx-vol-val').textContent = `${val}%`;
+  progress.sfxVolume = val / 100;
+  sound.sfxVolume = progress.sfxVolume;
+  saveProgress(progress);
+});
+
+// Dev menu buttons (all persisted to localStorage!)
 $('btn-dev-close').addEventListener('click', closeDevMenu);
 $('dev-toggle-god').addEventListener('click', () => {
-  engine.setInfiniteHp(!engine.isInfiniteHp());
+  const next = !engine.isInfiniteHp();
+  engine.setInfiniteHp(next);
+  progress.infiniteHp = next;
+  saveProgress(progress);
   renderDevMenu();
 });
 $('dev-toggle-bottom').addEventListener('click', () => {
   const next = engine.getBrickBottomAction() === 'gameover' ? 'reset_top' : 'gameover';
   engine.setBrickBottomAction(next);
+  progress.brickBottomAction = next;
+  saveProgress(progress);
   renderDevMenu();
+});
+$('dev-reset-save').addEventListener('click', () => {
+  if (!devResetArmed) {
+    devResetArmed = true;
+    $('dev-reset-save').textContent = t('devResetConfirm');
+    return;
+  }
+  devResetArmed = false;
+  progress = createFreshProgress();
+  saveProgress(progress);
+  sound.muted = progress.soundMuted;
+  sound.bgmVolume = progress.bgmVolume;
+  sound.sfxVolume = progress.sfxVolume;
+  engine.setProgress(progress);
+  engine.setTimeScale(progress.timeScale);
+  engine.setInfiniteHp(progress.infiniteHp);
+  engine.setBrickBottomAction(progress.brickBottomAction);
+  engine.setBrickHpMult(progress.brickHpMult);
+  renderDevMenu();
+  renderTitleScreen();
 });
 $('dev-fill-energy').addEventListener('click', () => {
   engine.devFillSkillEnergy();

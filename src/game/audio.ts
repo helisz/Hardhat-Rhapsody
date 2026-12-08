@@ -12,6 +12,27 @@ class SoundEngine {
   private bgmAudio: HTMLAudioElement | null = null;
   private bgmMode: BgmMode = 'none';
   private _muted = false;
+  private _bgmVolume = 0.42;
+  private _sfxVolume = 0.75;
+
+  public get bgmVolume(): number {
+    return this._bgmVolume;
+  }
+
+  public set bgmVolume(v: number) {
+    this._bgmVolume = Math.max(0, Math.min(1, v));
+    if (this.bgmAudio) {
+      this.bgmAudio.volume = this._bgmVolume;
+    }
+  }
+
+  public get sfxVolume(): number {
+    return this._sfxVolume;
+  }
+
+  public set sfxVolume(v: number) {
+    this._sfxVolume = Math.max(0, Math.min(1, v));
+  }
 
   public get muted(): boolean {
     return this._muted;
@@ -89,7 +110,7 @@ class SoundEngine {
     }
     const audio = new Audio(url);
     audio.loop = true;
-    audio.volume = 0.42;
+    audio.volume = this._bgmVolume;
     this.bgmAudio = audio;
     this.bgmMode = mode;
     if (!this._muted) {
@@ -112,7 +133,7 @@ class SoundEngine {
     osc.frequency.setValueAtTime(freq, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), now + duration);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
+    gain.gain.linearRampToValueAtTime(gainPeak * this._sfxVolume, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
@@ -135,7 +156,7 @@ class SoundEngine {
     filter.frequency.value = lowpass;
     const gain = this.ctx.createGain();
     const now = this.ctx.currentTime;
-    gain.gain.setValueAtTime(gainPeak, now);
+    gain.gain.setValueAtTime(gainPeak * this._sfxVolume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     src.connect(filter);
     filter.connect(gain);

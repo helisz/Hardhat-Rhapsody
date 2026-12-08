@@ -25,7 +25,7 @@ import {
 } from './config';
 import { sound } from './audio';
 import { pick } from './i18n';
-import { generateWave } from './waves';
+import { createBrick, generateWave } from './waves';
 import type {
   AsphaltZone,
   BossPart,
@@ -38,6 +38,7 @@ import type {
   RebarId,
   RunModifiers,
   UpgradeCard,
+  VerticalLaser,
   WaveAffix,
   WaveAffixId,
 } from './types';
@@ -131,6 +132,7 @@ export class GameEngine {
   private timeScale = 1;
   private brickHpMult = 1;
   private brickBottomAction: 'gameover' | 'reset_top' = 'gameover';
+  private timeOfDayOverride = -1; // -1 auto, 0 morning, 1 noon, 2 sunset, 3 midnight
   private hitstopTimer = 0;
   private shakeTimer = 0;
   private shakeIntensity = 0;
@@ -141,8 +143,10 @@ export class GameEngine {
 
   // Run stats
   private wave = 1;
-  private hp = 5;
-  private maxHp = 5;
+  private hp = 10;
+  private maxHp = 10;
+  private shield = 0;
+  private maxShield = 0;
   private infiniteHp = false;
   private score = 0;
   private scrapEarned = 0;
@@ -162,8 +166,11 @@ export class GameEngine {
   private bossSlideTimer = 0;
   private bossSlideOffset = 0;
   private hazards: FallingHazard[] = [];
+  private lasers: VerticalLaser[] = [];
   private pickups: PickupItem[] = [];
   private nextHazardId = 1;
+  private normalAttackTimer = 3.2;
+  private bossActionStep = 0;
   private asphaltZones: AsphaltZone[] = [];
   private affix: WaveAffix = { id: 'none', name: '标准施工', desc: '', color: '#94a3b8' };
   private formationName = '';
@@ -210,6 +217,10 @@ export class GameEngine {
     this.callbacks = callbacks;
     this.progress = progress;
     this.rebarId = progress.selectedRebar;
+    this.timeScale = progress.timeScale ?? 1;
+    this.infiniteHp = progress.infiniteHp ?? false;
+    this.brickBottomAction = progress.brickBottomAction ?? 'gameover';
+    this.brickHpMult = progress.brickHpMult ?? 1;
   }
 
   public async mount(container: HTMLElement): Promise<void> {
@@ -273,8 +284,11 @@ export class GameEngine {
     this.cardCounts.clear();
     this.modifiers = this.createBaseModifiers();
     const vitLevel = this.progress.talents.vitality ?? 0;
-    this.maxHp = this.infiniteHp ? 9999 : 5 + vitLevel;
+    const shieldLevel = this.progress.talents.shield ?? 0;
+    this.maxHp = this.infiniteHp ? 9999 : 10 + vitLevel * 2;
     this.hp = this.maxHp;
+    this.maxShield = shieldLevel;
+    this.shield = shieldLevel;
     this.wave = 1;
     this.score = 0;
     this.scrapEarned = 0;
@@ -358,10 +372,18 @@ export class GameEngine {
       this.maxHp = 9999;
       this.hp = 9999;
     } else {
-      this.maxHp = 5 + vitLevel + this.modifiers.maxHpBonus;
+      this.maxHp = 10 + vitLevel * 2 + this.modifiers.maxHpBonus;
       this.hp = Math.min(this.maxHp, this.maxHp);
     }
     this.emitHud();
+  }
+
+  public setTimeOfDayOverride(mode: number): void {
+    this.timeOfDayOverride = mode;
+  }
+
+  public getTimeOfDayOverride(): number {
+    return this.timeOfDayOverride;
   }
 
   public isInfiniteHp(): boolean {
@@ -499,6 +521,12 @@ export class GameEngine {
 
   public getPaddleX(): number {
     return this.paddleX;
+  }
+
+  public launchBallIfWaiting(): void {
+    if (this.running && !this.paused && !this.ballLaunched) {
+      this.launchBall();
+    }
   }
 
   public triggerUppercut(holding = false): void {
@@ -647,22 +675,21 @@ export class GameEngine {
         }
       }
     } else if (this.rebarId === 'magnet') {
-      // Electromagnetic Detonation Beam: detonates all gas canisters & blasts vertical column!
+      // Electromagnetic Detonation Pulse (punchy shockwave, no long laser!)
       this.ballOverdriveTimer = 5.0;
-      this.spawnShockwave(this.paddleX, PADDLE_Y - 60, 260, 0xc084fc);
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.44, '🧲 电磁聚爆炮！', '#d8b4fe');
-      this.spawnLightning(this.paddleX, PADDLE_Y - 20, this.paddleX, PLAYFIELD_TOP + 20, 0xc084fc);
+      this.spawnShockwave(this.paddleX, PADDLE_Y - 50, 250, 0xc084fc);
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.44, pick('🧲 MAG DETONATE!', '🧲 电磁聚爆！'), '#d8b4fe');
       const targets = [...this.bricks];
       for (const b of targets) {
         if (b.indestructible) continue;
-        if (b.type === 'gas' || Math.abs(b.x - this.paddleX) < 76) {
-          this.damageBrick(b, 5 + this.modifiers.damageBonus, true, 'skill');
+        if (b.type === 'gas' || Math.abs(b.x - this.paddleX) < 88) {
+          this.damageBrick(b, 5.5 + this.modifiers.damageBonus, true, 'skill');
         }
       }
       if (this.boss) {
         for (const p of this.boss.parts) {
           if (!p.destroyed && !p.invulnerable) {
-            this.damageBossPart(p, 5 + this.modifiers.damageBonus, true);
+            this.damageBossPart(p, 5.5 + this.modifiers.damageBonus, true);
           }
         }
       }
@@ -696,11 +723,12 @@ export class GameEngine {
       }
     }
 
-    // All active skills clear falling hazards for safety!
+    // All active skills clear falling hazards & vertical lasers for safety!
     for (const h of this.hazards) {
       this.spawnParticles(h.x, h.y, 10, 0x38bdf8, 220);
     }
     this.hazards = [];
+    this.lasers = [];
     this.emitHud();
   }
 
@@ -766,10 +794,17 @@ export class GameEngine {
     this.descendTimer = spawned.descendInterval;
     this.boss = spawned.boss;
     this.hazards = [];
+    this.lasers = [];
     this.pickups = [];
     this.asphaltZones = [];
     this.subBalls = [];
     this.combo = 0;
+    this.normalAttackTimer = 3.4;
+    this.bossActionStep = 0;
+    // Recharge +1 shield on each new wave
+    if (waveNum > 1 && this.maxShield > 0) {
+      this.shield = Math.min(this.maxShield, this.shield + 1);
+    }
 
     this.resetBallOnPaddle();
 
@@ -974,6 +1009,7 @@ export class GameEngine {
     this.updateBricksAndDescent(dt);
     this.updateBoss(dt);
     this.updateHazards(dt);
+    this.updateLasers(dt);
     this.updatePickups(dt);
     this.updateVfx(dt);
 
@@ -1252,10 +1288,10 @@ export class GameEngine {
           return;
         }
 
-        // Compute damage
+        // Compute damage (Uppercut Smash boosted to 2.5x power!)
         const baseDmg = this.getEffectiveBaseDamage();
         const gravBonus = isSmash && this.affix.id === 'heavy_gravity' ? 1.35 : 1.0;
-        const dmg = (isSmash ? baseDmg * 2 : baseDmg) * gravBonus;
+        const dmg = (isSmash ? baseDmg * 2.5 : baseDmg) * gravBonus;
 
         // Heavy rebar or smash knockback (non-overlapping ceiling check)
         const knockback =
@@ -1349,13 +1385,22 @@ export class GameEngine {
 
     this.combo += 1;
     this.bricksBrokenRun += 1;
-    // Physical pickup drops: rich arcade powerups & scrap nuggets!
-    if (b.type === 'supply' || b.type === 'diamond' || Math.random() < 0.16) {
+    // Physical pickup drops: boosted rate with generous multi-ball & fireball weighting!
+    if (b.type === 'supply' || b.type === 'diamond' || Math.random() < 0.28) {
       const roll = Math.random();
       let kind: PickupKind = 'scrap';
-      if (b.type === 'supply' || roll < 0.42) {
-        const powerups: PickupKind[] = ['hp', 'bomb', 'multiball', 'fireball', 'expand', 'energy'];
-        kind = powerups[Math.floor(Math.random() * powerups.length)];
+      if (b.type === 'supply' || roll < 0.56) {
+        const weightedPool: PickupKind[] = [
+          'multiball',
+          'multiball',
+          'fireball',
+          'fireball',
+          'hp',
+          'bomb',
+          'expand',
+          'energy',
+        ];
+        kind = weightedPool[Math.floor(Math.random() * weightedPool.length)];
       }
       this.pickups.push({
         x: b.x,
@@ -1623,6 +1668,68 @@ export class GameEngine {
       }
     }
 
+    // Normal wave enemies fire occasional small varied downward shots (strictly capped at 3 on screen!)
+    if (!this.boss && this.ballLaunched) {
+      this.normalAttackTimer -= dt;
+      if (this.normalAttackTimer <= 0) {
+        this.normalAttackTimer = Math.max(2.3, 3.8 - this.wave * 0.12);
+        if (this.hazards.length < 3 && this.bricks.length > 0) {
+          const shooters = this.bricks.filter((b) => !b.indestructible && b.paralyzeTimer <= 0);
+          if (shooters.length > 0) {
+            const shooter = shooters[Math.floor(Math.random() * shooters.length)];
+            const roll = Math.random();
+            if (roll < 0.34) {
+              // Fast tiny red mortar shard
+              this.hazards.push({
+                id: this.nextHazardId++,
+                x: shooter.x,
+                y: shooter.y + shooter.h / 2,
+                vx: (this.paddleX - shooter.x) * 0.18,
+                vy: 235,
+                radius: 5.2,
+                hp: 1,
+                kind: 'brick_mortar',
+                color: 0xf97316,
+                coreColor: 0xfef08a,
+                destructible: true,
+              });
+            } else if (roll < 0.68) {
+              // Parabolic small gray concrete chunk
+              this.hazards.push({
+                id: this.nextHazardId++,
+                x: shooter.x,
+                y: shooter.y + shooter.h / 2,
+                vx: (Math.random() - 0.5) * 85,
+                vy: 110,
+                gravity: 190,
+                radius: 5.6,
+                hp: 1,
+                kind: 'brick_chunk',
+                color: 0x94a3b8,
+                coreColor: 0xf1f5f9,
+                destructible: true,
+              });
+            } else {
+              // Crisp cyan spark needle
+              this.hazards.push({
+                id: this.nextHazardId++,
+                x: shooter.x,
+                y: shooter.y + shooter.h / 2,
+                vx: 0,
+                vy: 270,
+                radius: 5.0,
+                hp: 1,
+                kind: 'brick_spark',
+                color: 0x38bdf8,
+                coreColor: 0xffffff,
+                destructible: true,
+              });
+            }
+          }
+        }
+      }
+    }
+
     // Dynamic descent speed: faster if very few bricks left
     const activeCount = this.bricks.filter((b) => !b.indestructible).length;
     const speedUp = !this.boss && activeCount > 0 && activeCount <= 4 ? 1.7 : 1.0;
@@ -1745,96 +1852,51 @@ export class GameEngine {
 
       boss.attackTimer -= dt;
       if (boss.attackTimer <= 0) {
-        boss.attackTimer = boss.phase === 3 ? 1.75 : boss.phase === 2 ? 2.3 : 2.7;
-        if (boss.kind === 'pile_driver') {
-          boss.lungeTimer = 0.85;
-          this.triggerShake(8, 0.22);
-          this.spawnShockwave(core.x, core.y + 70, 150, 0xf97316);
-          // Side cylinders fire high-pressure steam orbs; main hammer bursts 5-way quake shards!
-          for (const cyl of [left, right]) {
-            if (!cyl.destroyed) {
-              this.spawnParticles(cyl.x, cyl.y + cyl.h / 2, 6, 0x93c5fd, 120);
-              this.hazards.push({
-                id: this.nextHazardId++,
-                x: cyl.x,
-                y: cyl.y + cyl.h / 2 + 4,
-                vx: (this.paddleX - cyl.x) * 0.22,
-                vy: 235 + boss.phase * 25,
-                radius: 7,
-                hp: 1,
-                kind: 'steam_orb',
-                color: 0x38bdf8,
-                coreColor: 0xe0f2fe,
-                destructible: true,
-              });
-            }
+        boss.attackTimer = boss.phase === 3 ? 2.4 : boss.phase === 2 ? 2.9 : 3.3;
+        this.bossActionStep = (this.bossActionStep + 1) % 3;
+
+        if (this.bossActionStep === 0) {
+          // Action 1: Vertical Warning Laser targeting player's current column!
+          this.lasers.push({
+            x: Math.max(PLAYFIELD_LEFT + 34, Math.min(PLAYFIELD_RIGHT - 34, this.paddleX)),
+            width: boss.kind === 'pile_driver' ? 42 : 34,
+            warnTimer: 1.15,
+            activeTimer: 0.45,
+            hitPlayer: false,
+          });
+          sound.bossAlert();
+        } else if (this.bossActionStep === 1) {
+          // Action 2: Summon defensive/disruptive bricks in front of Boss!
+          this.summonBossBricks(boss.kind);
+        } else {
+          // Action 3: Minimal targeted small shots (capped cleanly!)
+          if (boss.kind === 'pile_driver') {
+            boss.lungeTimer = 0.85;
+            this.triggerShake(8, 0.22);
+            this.spawnShockwave(core.x, core.y + 70, 140, 0xf97316);
+          } else if (boss.phase === 1) {
+            boss.lungeSide = boss.lungeSide === 'left' ? 'right' : 'left';
+            boss.lungeTimer = 0.9;
           }
-          const fanCount = boss.phase === 3 ? 5 : 3;
-          for (let i = 0; i < fanCount; i++) {
-            const spread = (i - (fanCount - 1) / 2) * 0.28;
-            const spd = 220 + boss.phase * 22;
+          if (this.hazards.length < 4) {
+            const shooter = !left.destroyed && Math.random() < 0.5 ? left : !right.destroyed ? right : core;
+            const dx = this.paddleX - shooter.x;
+            const dy = PADDLE_Y - shooter.y;
+            const ang = Math.atan2(dy, dx);
+            this.spawnParticles(shooter.x, shooter.y + shooter.h / 2, 6, 0xf97316, 120);
             this.hazards.push({
               id: this.nextHazardId++,
-              x: core.x,
-              y: core.y + core.h / 2 + 8,
-              vx: Math.sin(spread) * spd,
-              vy: Math.cos(spread) * spd,
-              radius: 7.5,
+              x: shooter.x,
+              y: shooter.y + shooter.h / 2 + 4,
+              vx: Math.cos(ang) * 245,
+              vy: Math.sin(ang) * 245,
+              radius: 6,
               hp: 1,
-              kind: 'quake_shard',
-              color: 0xef4444,
+              kind: boss.kind === 'pile_driver' ? 'steam_orb' : 'magma_spark',
+              color: boss.kind === 'pile_driver' ? 0x38bdf8 : 0xf97316,
               coreColor: 0xfef08a,
               destructible: true,
             });
-          }
-        } else {
-          // Shield Tunneler: drills fire twin angled drill shards; exposed core fires aimed magma sparks!
-          if (boss.phase === 1) {
-            boss.lungeSide = boss.lungeSide === 'left' ? 'right' : 'left';
-            boss.lungeTimer = 0.9;
-            for (const drill of [left, right]) {
-              if (drill.destroyed) continue;
-              this.spawnParticles(drill.x, drill.y + drill.h / 2, 5, 0xf59e0b, 110);
-              for (const offset of [-0.16, 0.16]) {
-                this.hazards.push({
-                  id: this.nextHazardId++,
-                  x: drill.x,
-                  y: drill.y + drill.h / 2 + 4,
-                  vx: Math.sin(offset) * 230,
-                  vy: Math.cos(offset) * 230,
-                  radius: 6.5,
-                  hp: 1,
-                  kind: 'drill_shard',
-                  color: 0xf59e0b,
-                  coreColor: 0xfef3c7,
-                  destructible: true,
-                });
-              }
-            }
-          } else {
-            // Core exposed: aimed magma spark burst!
-            const dx = this.paddleX - core.x;
-            const dy = PADDLE_Y - core.y;
-            const baseAng = Math.atan2(dy, dx);
-            const shots = boss.phase === 3 ? 3 : 2;
-            this.spawnParticles(core.x, core.y + core.h / 2, 8, 0xf97316, 150);
-            for (let i = 0; i < shots; i++) {
-              const ang = baseAng + (i - (shots - 1) / 2) * 0.22;
-              const spd = 250 + boss.phase * 25;
-              this.hazards.push({
-                id: this.nextHazardId++,
-                x: core.x,
-                y: core.y + core.h / 2,
-                vx: Math.cos(ang) * spd,
-                vy: Math.sin(ang) * spd,
-                radius: 7,
-                hp: 1,
-                kind: 'magma_spark',
-                color: 0xf97316,
-                coreColor: 0xfef08a,
-                destructible: true,
-              });
-            }
           }
         }
       }
@@ -1855,47 +1917,42 @@ export class GameEngine {
       const core = boss.parts.find((p) => p.role === 'core')!;
       if (boss.phase === 1 && core.hp <= core.maxHp * 0.4) {
         boss.phase = 3;
-        this.spawnFloatingText(core.x, core.y + 40, '⚠️ 塔吊超载！', '#ef4444');
+        this.spawnFloatingText(core.x, core.y + 40, pick('⚠️ CRANE OVERLOAD!', '⚠️ 塔吊超载！'), '#ef4444');
       }
 
       boss.attackTimer -= dt;
       if (boss.attackTimer <= 0) {
-        boss.attackTimer = boss.phase === 3 ? 1.9 : 2.7;
-        // Swinging crates lob parabolic golden bolts!
-        for (const role of ['crate_left', 'crate_right'] as const) {
-          const crate = boss.parts.find((p) => p.role === role);
-          if (crate && !crate.destroyed) {
-            this.spawnParticles(crate.x, crate.y + crate.h / 2, 5, 0xfacc15, 100);
-            this.hazards.push({
-              id: this.nextHazardId++,
-              x: crate.x,
-              y: crate.y + crate.h / 2,
-              vx: (this.paddleX - crate.x) * 0.32,
-              vy: 90,
-              gravity: 210,
-              radius: 6.5,
-              hp: 1,
-              kind: 'crane_bolt',
-              color: 0xeab308,
-              coreColor: 0xfef9c3,
-              destructible: true,
-            });
-          }
-        }
-        // Main cockpit fires 3-way rivet fan!
-        for (let i = -1; i <= 1; i++) {
-          const ang = Math.PI / 2 + i * 0.3;
+        boss.attackTimer = boss.phase === 3 ? 2.4 : 3.1;
+        this.bossActionStep = (this.bossActionStep + 1) % 3;
+        if (this.bossActionStep === 0) {
+          this.lasers.push({
+            x: Math.max(PLAYFIELD_LEFT + 34, Math.min(PLAYFIELD_RIGHT - 34, this.paddleX)),
+            width: 34,
+            warnTimer: 1.15,
+            activeTimer: 0.45,
+            hitPlayer: false,
+          });
+          sound.bossAlert();
+        } else if (this.bossActionStep === 1) {
+          this.summonBossBricks('crane_lord');
+        } else if (this.hazards.length < 4) {
+          const crate =
+            boss.parts.find((p) => p.role === 'crate_left' && !p.destroyed) ??
+            boss.parts.find((p) => p.role === 'crate_right' && !p.destroyed) ??
+            core;
+          this.spawnParticles(crate.x, crate.y + crate.h / 2, 5, 0xfacc15, 100);
           this.hazards.push({
             id: this.nextHazardId++,
-            x: core.x,
-            y: core.y + core.h / 2,
-            vx: Math.cos(ang) * 240,
-            vy: Math.sin(ang) * 240,
-            radius: 6.5,
+            x: crate.x,
+            y: crate.y + crate.h / 2,
+            vx: (this.paddleX - crate.x) * 0.3,
+            vy: 110,
+            gravity: 200,
+            radius: 6,
             hp: 1,
-            kind: 'crane_rivet',
-            color: 0x38bdf8,
-            coreColor: 0xffffff,
+            kind: 'crane_bolt',
+            color: 0xeab308,
+            coreColor: 0xfef9c3,
             destructible: true,
           });
         }
@@ -2016,6 +2073,58 @@ export class GameEngine {
         for (const t of this.brickTexts.values()) t.destroy();
         this.brickTexts.clear();
         this.hazards = [];
+      }
+    }
+  }
+
+  private summonBossBricks(kind: BossState['kind']): void {
+    if (this.bricks.length >= 10) return;
+    const cols = [1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5).slice(0, 2);
+    const row = 6;
+    for (const c of cols) {
+      const bType =
+        kind === 'shield_tunneler'
+          ? Math.random() < 0.5
+            ? 'cement'
+            : 'dirt'
+          : kind === 'crane_lord'
+            ? Math.random() < 0.4
+              ? 'gas'
+              : 'steel'
+            : 'rebar_concrete';
+      const brick = createBrick(bType, c, row, Math.max(1, this.wave - 2));
+      if (!this.bricks.some((ex) => Math.hypot(ex.x - brick.x, ex.y - brick.y) < 34)) {
+        this.bricks.push(brick);
+        this.spawnParticles(brick.x, brick.y, 10, 0xfbbf24, 150);
+      }
+    }
+    this.spawnFloatingText(
+      LOGICAL_WIDTH / 2,
+      PLAYFIELD_TOP + 215,
+      pick('🧱 BOSS DEPLOYED BARRIER!', '🧱 BOSS 增设障碍砖块！'),
+      '#fbbf24'
+    );
+  }
+
+  private updateLasers(dt: number): void {
+    const halfW = this.getActiveRebarHalfW();
+    for (let i = this.lasers.length - 1; i >= 0; i--) {
+      const l = this.lasers[i];
+      if (l.warnTimer > 0) {
+        l.warnTimer -= dt;
+        if (l.warnTimer <= 0) {
+          sound.electric();
+          this.triggerShake(7, 0.2);
+        }
+      } else {
+        l.activeTimer -= dt;
+        if (!l.hitPlayer && Math.abs(this.paddleX - l.x) < halfW * 0.65 + l.width * 0.45) {
+          l.hitPlayer = true;
+          this.takePlayerDamage(1, pick('LASER HIT!', '被激光击中!'));
+        }
+        if (l.activeTimer <= 0) {
+          this.lasers.splice(i, 1);
+        }
       }
     }
   }
@@ -2176,6 +2285,17 @@ export class GameEngine {
     this.workerHurtTimer = 0.28;
     this.callbacks.onPlayerHit();
     this.spawnParticles(this.paddleX, PADDLE_Y + 12, 14, 0xef4444, 240);
+
+    // Shield absorbs hit before HP!
+    if (this.shield > 0) {
+      this.shield -= 1;
+      sound.electric();
+      this.triggerShake(6, 0.18);
+      this.spawnShockwave(this.paddleX, PADDLE_Y + 12, 66, 0x38bdf8);
+      this.spawnFloatingText(this.paddleX, PADDLE_Y - 40, pick('🛡️ SHIELD BLOCKED!', '🛡️ 护盾抵挡伤害！'), '#38bdf8');
+      this.emitHud();
+      return;
+    }
 
     if (this.infiniteHp) {
       sound.damage();
@@ -2382,11 +2502,38 @@ export class GameEngine {
     const botY = LOGICAL_HEIGHT - 10;
     const h = botY - topY;
 
-    // 1. Dusk-to-night industrial sky gradient bands (keeps bricks high-contrast)
-    g.rect(PLAYFIELD_LEFT, topY, PLAYFIELD_WIDTH, h).fill({ color: 0x0b1526 });
-    g.rect(PLAYFIELD_LEFT, topY + h * 0.25, PLAYFIELD_WIDTH, h * 0.35).fill({ color: 0x11223d, alpha: 0.65 });
-    g.rect(PLAYFIELD_LEFT, topY + h * 0.55, PLAYFIELD_WIDTH, h * 0.45).fill({ color: 0x1a2942, alpha: 0.72 });
-    g.rect(PLAYFIELD_LEFT, topY + h * 0.78, PLAYFIELD_WIDTH, h * 0.22).fill({ color: 0x293245, alpha: 0.5 });
+    // 1. Time-of-Day lighting palette (changes every 5 waves: Morning -> Noon -> Sunset -> Midnight!)
+    const tod = this.timeOfDayOverride >= 0 ? this.timeOfDayOverride : Math.floor((this.wave - 1) / 5) % 4;
+    const palettes = [
+      // 0: Morning (清晨)
+      { sky0: 0x1e3a5f, sky1: 0x2b5278, sky2: 0x4b6b8a, sky3: 0x7a6c5d, cloud: 0xfef3c7, bldg: 0x1e324a, winAlpha: 0.08, stars: false, sun: 0xfde68a },
+      // 1: Noon (正午)
+      { sky0: 0x0e4d8a, sky1: 0x1d6fb3, sky2: 0x3b8cc4, sky3: 0x62a4cf, cloud: 0xffffff, bldg: 0x1f3652, winAlpha: 0.05, stars: false, sun: 0xfef9c3 },
+      // 2: Sunset (黄昏)
+      { sky0: 0x2a183b, sky1: 0x5c2443, sky2: 0x9c3d38, sky3: 0xc26a36, cloud: 0xfdba74, bldg: 0x1a192e, winAlpha: 0.24, stars: false, sun: 0xfb923c },
+      // 3: Midnight (深夜)
+      { sky0: 0x070d1a, sky1: 0x0d1a30, sky2: 0x14223b, sky3: 0x1e293b, cloud: 0x94a3b8, bldg: 0x111c30, winAlpha: 0.32, stars: true, sun: 0xe2e8f0 },
+    ];
+    const pal = palettes[tod];
+
+    g.rect(PLAYFIELD_LEFT, topY, PLAYFIELD_WIDTH, h).fill({ color: pal.sky0 });
+    g.rect(PLAYFIELD_LEFT, topY + h * 0.24, PLAYFIELD_WIDTH, h * 0.34).fill({ color: pal.sky1, alpha: 0.72 });
+    g.rect(PLAYFIELD_LEFT, topY + h * 0.54, PLAYFIELD_WIDTH, h * 0.46).fill({ color: pal.sky2, alpha: 0.76 });
+    g.rect(PLAYFIELD_LEFT, topY + h * 0.78, PLAYFIELD_WIDTH, h * 0.22).fill({ color: pal.sky3, alpha: 0.55 });
+
+    // Sun / Moon disc & twinkling stars at midnight
+    const orbX = PLAYFIELD_LEFT + 100 + tod * 110 + skyParallax;
+    const orbY = topY + (tod === 1 ? 66 : tod === 2 ? 175 : 100);
+    g.circle(orbX, orbY, tod === 3 ? 16 : 24).fill({ color: pal.sun, alpha: tod === 3 ? 0.55 : 0.28 });
+    g.circle(orbX, orbY, tod === 3 ? 12 : 16).fill({ color: pal.sun, alpha: 0.55 });
+    if (pal.stars) {
+      for (let s = 0; s < 16; s++) {
+        const sx = PLAYFIELD_LEFT + ((s * 83 + 29) % PLAYFIELD_WIDTH) + skyParallax * 0.5;
+        const sy = topY + 22 + ((s * 47) % 180);
+        const tw = 0.25 + Math.max(0, Math.sin(this.elapsed * 3 + s)) * 0.65;
+        g.circle(sx, sy, 1.4).fill({ color: 0xf8fafc, alpha: tw });
+      }
+    }
 
     // 2. Drifting Clouds (云层) - Far sky layer
     const clouds = [
@@ -2399,9 +2546,9 @@ export class GameEngine {
       const cx =
         PLAYFIELD_LEFT - 80 + (((c.baseX + this.elapsed * c.speed) % (PLAYFIELD_WIDTH + 160)) + skyParallax);
       const r = 22 * c.scale;
-      g.circle(cx, c.y, r).fill({ color: 0x94a3b8, alpha: 0.13 });
-      g.circle(cx - r * 0.85, c.y + 4, r * 0.75).fill({ color: 0x94a3b8, alpha: 0.12 });
-      g.circle(cx + r * 0.9, c.y + 5, r * 0.7).fill({ color: 0x94a3b8, alpha: 0.12 });
+      g.circle(cx, c.y, r).fill({ color: pal.cloud, alpha: 0.16 });
+      g.circle(cx - r * 0.85, c.y + 4, r * 0.75).fill({ color: pal.cloud, alpha: 0.14 });
+      g.circle(cx + r * 0.9, c.y + 5, r * 0.7).fill({ color: pal.cloud, alpha: 0.14 });
     }
 
     // 3. Distant Airplane with contrail & blinking beacon (飞机)
@@ -2804,18 +2951,49 @@ export class GameEngine {
       }
     }
 
-    // Draw crane arms & suspension cables if Crane Lord
-    if (boss.kind === 'crane_lord') {
-      g.moveTo(boss.x - 190, boss.y + 18 + slideY)
-        .lineTo(boss.x + 190, boss.y + 18 + slideY)
-        .stroke({ color: 0xf59e0b, width: 8 });
-      for (const p of boss.parts) {
-        if (!p.destroyed && (p.role === 'crate_left' || p.role === 'crate_right')) {
-          g.moveTo(p.x, boss.y + 18 + slideY)
-            .lineTo(p.x, p.y - p.h / 2 + slideY)
-            .stroke({ color: 0xfacc15, width: 2.5 });
+    // Complex Chassis Backplates per Boss Name & Identity!
+    if (boss.kind === 'shield_tunneler') {
+      // Heavy armored caterpillar chassis connecting the twin drills and turbine reactor
+      g.rect(boss.x - 196, boss.y - 36 + slideY, 392, 68)
+        .fill({ color: 0x1e293b })
+        .stroke({ color: 0x64748b, width: 3 });
+      // Left & right armored treads
+      for (const tx of [boss.x - 196, boss.x + 178]) {
+        g.rect(tx, boss.y - 34 + slideY, 18, 64).fill({ color: 0x0f172a }).stroke({ color: 0x475569, width: 2 });
+        for (let ty = boss.y - 28 + slideY; ty < boss.y + 26 + slideY; ty += 10) {
+          g.rect(tx + 2, ty, 14, 4).fill({ color: 0x475569 });
         }
       }
+      // Cooling vents
+      for (let vx = boss.x - 95; vx <= boss.x + 85; vx += 18) {
+        g.rect(vx, boss.y - 30 + slideY, 10, 12).fill({ color: 0x0f172a });
+      }
+    } else if (boss.kind === 'crane_lord') {
+      // Full X-truss horizontal steel crane boom + counterweight + pulleys
+      const boomY = boss.y + 10 + slideY;
+      g.rect(boss.x - 210, boomY - 12, 420, 22).fill({ color: 0x1e293b, alpha: 0.9 }).stroke({ color: 0xf59e0b, width: 3 });
+      for (let bx = boss.x - 200; bx < boss.x + 190; bx += 24) {
+        g.moveTo(bx, boomY - 12).lineTo(bx + 24, boomY + 10).stroke({ color: 0xd97706, width: 2 });
+        g.moveTo(bx + 24, boomY - 12).lineTo(bx, boomY + 10).stroke({ color: 0xd97706, width: 2 });
+      }
+      for (const p of boss.parts) {
+        if (!p.destroyed && (p.role === 'crate_left' || p.role === 'crate_right')) {
+          // Trolley pulley + dual cables
+          g.rect(p.x - 14, boomY + 8, 28, 8).fill({ color: 0xfacc15 }).stroke({ color: 0x0f172a, width: 2 });
+          g.moveTo(p.x - 6, boomY + 16).lineTo(p.x - 6, p.y - p.h / 2 + slideY).stroke({ color: 0xcbd5e1, width: 2 });
+          g.moveTo(p.x + 6, boomY + 16).lineTo(p.x + 6, p.y - p.h / 2 + slideY).stroke({ color: 0xcbd5e1, width: 2 });
+        }
+      }
+    } else if (boss.kind === 'pile_driver') {
+      // Heavy industrial H-beam gantry frame & overhead crossbeam
+      g.rect(boss.x - 200, boss.y - 44 + slideY, 400, 22)
+        .fill({ color: 0x334155 })
+        .stroke({ color: 0xf59e0b, width: 3 });
+      for (let gx = boss.x - 190; gx < boss.x + 180; gx += 26) {
+        g.rect(gx, boss.y - 42 + slideY, 12, 18).fill({ color: 0xfacc15, alpha: 0.75 });
+      }
+      g.rect(boss.x - 102, boss.y - 22 + slideY, 14, 110).fill({ color: 0x1e293b }).stroke({ color: 0x64748b, width: 2 });
+      g.rect(boss.x + 88, boss.y - 22 + slideY, 14, 110).fill({ color: 0x1e293b }).stroke({ color: 0x64748b, width: 2 });
     }
 
     for (const p of boss.parts) {
@@ -2826,26 +3004,48 @@ export class GameEngine {
 
       let fill = 0x64748b;
       if (p.role === 'core') fill = p.invulnerable ? 0x334155 : boss.phase === 3 ? 0xef4444 : 0xf97316;
-      else if (p.role === 'left_drill' || p.role === 'right_drill') fill = 0xd97706;
+      else if (p.role === 'left_drill' || p.role === 'right_drill')
+        fill = boss.kind === 'pile_driver' ? 0x0284c7 : 0xd97706;
       else if (p.role === 'shield') fill = 0x38bdf8;
-      else if (p.role === 'crate_left' || p.role === 'crate_right') fill = 0xef4444;
+      else if (p.role === 'crate_left' || p.role === 'crate_right') fill = 0xdc2626;
       else if (p.role === 'rope_left' || p.role === 'rope_right') fill = 0xfacc15;
 
       if (p.hitFlash > 0) fill = 0xffffff;
 
-      g.roundRect(x, y, p.w, p.h, 8)
-        .fill({ color: fill })
-        .stroke({ color: p.role === 'core' && !p.invulnerable ? 0xfef08a : 0x0f172a, width: 3 });
-
-      // Animated rotating drill threads on Shield Tunneler drills
-      if (p.role === 'left_drill' || p.role === 'right_drill') {
-        const spin = (this.elapsed * 42) % 16;
-        for (let sy = y + 8 + spin; sy < y + p.h - 14; sy += 16) {
-          g.moveTo(x + 8, sy).lineTo(x + p.w - 8, sy + 6).stroke({ color: 0xfef3c7, width: 2.5, alpha: 0.7 });
+      if (boss.kind === 'shield_tunneler' && (p.role === 'left_drill' || p.role === 'right_drill')) {
+        // Tapered conical giant cutterhead drill!
+        g.moveTo(x, y)
+          .lineTo(x + p.w, y)
+          .lineTo(x + p.w * 0.82, y + p.h * 0.65)
+          .lineTo(p.x, y + p.h)
+          .lineTo(x + p.w * 0.18, y + p.h * 0.65)
+          .closePath()
+          .fill({ color: fill })
+          .stroke({ color: 0x0f172a, width: 3 });
+        const spin = (this.elapsed * 44) % 14;
+        for (let sy = y + 8 + spin; sy < y + p.h - 14; sy += 14) {
+          g.moveTo(x + 12, sy).lineTo(x + p.w - 12, sy + 5).stroke({ color: 0xfef3c7, width: 2.5, alpha: 0.75 });
         }
-      } else if (p.role === 'core' && !p.invulnerable) {
-        const pulseR = 14 + Math.sin(this.elapsed * 10) * 4;
-        g.circle(p.x, py - 4, pulseR).stroke({ color: 0xfef08a, width: 3, alpha: 0.85 });
+      } else {
+        g.rect(x, y, p.w, p.h)
+          .fill({ color: fill })
+          .stroke({ color: p.role === 'core' && !p.invulnerable ? 0xfef08a : 0x0f172a, width: 3 });
+
+        // Mechanical part details!
+        if (boss.kind === 'pile_driver' && (p.role === 'left_drill' || p.role === 'right_drill')) {
+          // Pressure gauge dial & chrome piston rod
+          g.circle(p.x, py - 8, 12).fill({ color: 0x0f172a }).stroke({ color: 0xe2e8f0, width: 2 });
+          g.moveTo(p.x, py - 8).lineTo(p.x + Math.cos(this.elapsed * 4) * 8, py - 8 + Math.sin(this.elapsed * 4) * 8).stroke({ color: 0xef4444, width: 2 });
+          g.rect(p.x - 8, py + 12, 16, p.h / 2 - 12).fill({ color: 0xcbd5e1 });
+        } else if (boss.kind === 'crane_lord' && p.role === 'core') {
+          // Tinted glass cockpit window + amber roof beacon
+          g.rect(x + 14, y + 10, p.w - 28, 24).fill({ color: 0x38bdf8, alpha: 0.65 }).stroke({ color: 0x0f172a, width: 2 });
+          g.circle(p.x, y - 6, 6).fill({ color: Math.floor(this.elapsed * 5) % 2 === 0 ? 0xfacc15 : 0x78350f });
+        } else if (p.role === 'core' && !p.invulnerable) {
+          const pulseR = 16 + Math.sin(this.elapsed * 10) * 4;
+          g.circle(p.x, py - 4, pulseR).stroke({ color: 0xfef08a, width: 3.5, alpha: 0.9 });
+          g.circle(p.x, py - 4, 8).fill({ color: 0xffffff, alpha: 0.85 });
+        }
       }
 
       // HP bar on destructible boss parts
@@ -2860,7 +3060,25 @@ export class GameEngine {
   private renderHazards(): void {
     const g = this.hazardLayer;
     g.clear();
-    // Small, distinct Boss bullets with bright core & directional tail
+
+    // Boss Vertical Lasers (1.1s red telegraph -> lethal high-energy vertical beam!)
+    for (const l of this.lasers) {
+      if (l.warnTimer > 0) {
+        const blink = 0.25 + Math.abs(Math.sin(this.elapsed * 20)) * 0.45;
+        g.rect(l.x - l.width / 2, PLAYFIELD_TOP, l.width, LOGICAL_HEIGHT - PLAYFIELD_TOP)
+          .fill({ color: 0xef4444, alpha: blink * 0.32 });
+        g.moveTo(l.x, PLAYFIELD_TOP)
+          .lineTo(l.x, LOGICAL_HEIGHT)
+          .stroke({ color: 0xfca5a5, width: 2, alpha: blink });
+      } else {
+        g.rect(l.x - l.width / 2, PLAYFIELD_TOP, l.width, LOGICAL_HEIGHT - PLAYFIELD_TOP)
+          .fill({ color: 0xef4444, alpha: 0.78 });
+        g.rect(l.x - l.width * 0.24, PLAYFIELD_TOP, l.width * 0.48, LOGICAL_HEIGHT - PLAYFIELD_TOP)
+          .fill({ color: 0xfef9c3, alpha: 0.95 });
+      }
+    }
+
+    // Small, distinct enemy & Boss bullets with bright core & directional tail
     for (const h of this.hazards) {
       const outer = h.reflected ? 0xfef08a : h.color;
       const inner = h.reflected ? 0xffffff : h.coreColor;
@@ -3105,6 +3323,15 @@ export class GameEngine {
       .fill({ color: 0xeab308 })
       .stroke({ color: 0x090d16, width: 2 });
 
+    // Glowing cyan Energy Shield dome when Workshop Shield > 0!
+    if (this.shield > 0) {
+      g.arc(ux, headY + 12, 34, Math.PI * 1.1, Math.PI * 1.9).stroke({
+        color: 0x38bdf8,
+        width: 3,
+        alpha: 0.65 + Math.sin(this.elapsed * 8) * 0.2,
+      });
+    }
+
     // Aiming indicator when holding ball on paddle
     if (!this.ballLaunched) {
       const aimAngle = -Math.PI / 2 + this.paddleTilt * 1.8;
@@ -3176,13 +3403,16 @@ export class GameEngine {
       const hp = this.boss.parts
         .filter((p) => !p.invulnerable || p.role === 'core')
         .reduce((acc, p) => acc + (p.destroyed ? 0 : p.hp), 0);
-      let hint = '侧甩击碎左右钻头破盾！';
+      let hint = pick('Side-sling left & right drills to drop shield!', '侧甩击碎左右钻头破盾！');
       if (this.boss.kind === 'shield_tunneler' && this.boss.phase >= 2) {
-        hint = '核心暴露！中心高挑 + 上挑重击！';
+        hint = pick('CORE EXPOSED! Uppercut Smash the core!', '核心暴露！中心高挑 + 上挑重击！');
       } else if (this.boss.kind === 'crane_lord') {
-        hint = '击断黄色吊索或重击吊篮撞击核心！';
+        hint = pick('Cut yellow cables or Smash crates into cockpit!', '击断黄色吊索或重击吊篮撞击核心！');
       } else if (this.boss.kind === 'pile_driver') {
-        hint = this.boss.phase === 1 ? '击毁左右液压缸解除防震板！' : '液压锤过热！反弹落石 + 重击轰核心！';
+        hint =
+          this.boss.phase === 1
+            ? pick('Destroy both hydraulic cylinders first!', '击毁左右液压缸解除防震板！')
+            : pick('HAMMER OVERHEATED! Dodge lasers & Smash core!', '液压锤过热！躲避激光并重击核心！');
       }
       bossHud = {
         name: this.boss.name,
@@ -3211,6 +3441,8 @@ export class GameEngine {
     this.callbacks.onHudUpdate({
       hp: this.hp,
       maxHp: this.maxHp,
+      shield: this.shield,
+      maxShield: this.maxShield,
       wave: this.wave,
       score: this.score,
       scrapEarned: this.scrapEarned,
