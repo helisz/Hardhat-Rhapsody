@@ -312,7 +312,12 @@ export class GameEngine {
   public switchRebarInRun(rebarId: RebarId): void {
     if (!this.progress.unlockedRebars.includes(rebarId)) return;
     this.rebarId = rebarId;
-    this.spawnFloatingText(this.paddleX, PADDLE_Y - 46, `切换: ${REBAR_CONFIGS[rebarId].name}`, '#fbbf24');
+    this.spawnFloatingText(
+      this.paddleX,
+      PADDLE_Y - 46,
+      pick(`SWITCH: ${rebarId.toUpperCase()}`, `切换: ${REBAR_CONFIGS[rebarId].name}`),
+      '#fbbf24'
+    );
     this.emitHud();
   }
 
@@ -421,7 +426,12 @@ export class GameEngine {
 
   public devSetAffix(affixId: WaveAffixId): void {
     this.affix = WAVE_AFFIXES[affixId];
-    this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.45, `DEV 词缀: ${this.affix.name}`, this.affix.color);
+    this.spawnFloatingText(
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT * 0.45,
+      pick(`DEV AFFIX: ${affixId.toUpperCase()}`, `DEV 词缀: ${this.affix.name}`),
+      this.affix.color
+    );
     this.emitHud();
   }
 
@@ -569,7 +579,12 @@ export class GameEngine {
       sound.smash();
       this.triggerShake(6.5, 0.18);
       this.spawnShockwave(this.paddleX, PADDLE_Y - 24, 90, 0x38bdf8);
-      this.spawnFloatingText(this.paddleX, PADDLE_Y - 62, `⚡ 反打弹幕 x${deflectedCount}!`, '#38bdf8');
+      this.spawnFloatingText(
+        this.paddleX,
+        PADDLE_Y - 62,
+        pick(`⚡ DEFLECT x${deflectedCount}!`, `⚡ 反打弹幕 x${deflectedCount}!`),
+        '#38bdf8'
+      );
     }
 
     if (inWindow) {
@@ -660,7 +675,7 @@ export class GameEngine {
       // Multi-ball Barrage!
       this.ballOverdriveTimer = 5.0;
       this.spawnShockwave(this.paddleX, PADDLE_Y - 40, 200, 0x22c55e);
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.44, '☄️ 连环破拆雨！', '#4ade80');
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.44, pick('☄️ BARRAGE RAIN!', '☄️ 连环破拆雨！'), '#4ade80');
       for (let i = -1; i <= 1; i++) {
         const ang = -Math.PI / 2 + i * 0.35;
         this.subBalls.push({
@@ -676,7 +691,7 @@ export class GameEngine {
       this.ballElectricCharged = true;
       this.ballOverdriveTimer = 4.0;
       this.spawnShockwave(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.35, 300, 0x38bdf8);
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.44, '🌩️ 雷神高压网！', '#38bdf8');
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.44, pick('🌩️ TESLA GRID!', '🌩️ 雷神高压网！'), '#38bdf8');
       this.triggerChainLightning(this.paddleX, PADDLE_Y - 30, 10, -1);
       if (this.boss) {
         for (const p of this.boss.parts) {
@@ -715,7 +730,9 @@ export class GameEngine {
       this.spawnFloatingText(
         LOGICAL_WIDTH / 2,
         LOGICAL_HEIGHT * 0.45,
-        this.rebarId === 'heavy' ? '💥 巨锤震地波！' : '⚡ 百炼震地波！',
+        this.rebarId === 'heavy'
+          ? pick('💥 TITAN QUAKE!', '💥 巨锤震地波！')
+          : pick('⚡ QUAKE WAVE!', '⚡ 百炼震地波！'),
         '#38bdf8'
       );
       const toDamage = [...this.bricks].sort((a, b) => a.y - b.y);
@@ -1163,7 +1180,7 @@ export class GameEngine {
       // Ball fell below bottom
       if (this.ballY - BALL_RADIUS > LOGICAL_HEIGHT) {
         this.combo = 0;
-        this.takePlayerDamage(1, '破拆球掉落!');
+        this.takePlayerDamage(1, pick('BALL LOST!', '破拆球掉落!'));
         this.resetBallOnPaddle();
         break;
       }
@@ -1229,7 +1246,7 @@ export class GameEngine {
         this.magnetHoldTimer = 0;
         this.ballX = this.paddleX;
         this.ballY = PADDLE_Y - 22;
-        this.spawnFloatingText(this.paddleX, PADDLE_Y - 42, '🧲 磁力吸附!', '#c084fc');
+        this.spawnFloatingText(this.paddleX, PADDLE_Y - 42, pick('🧲 MAGNET LOCK!', '🧲 磁力吸附!'), '#c084fc');
         return;
       }
 
@@ -1425,12 +1442,12 @@ export class GameEngine {
       });
     }
     if (this.combo === 5) {
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, '🔥 连拆 x5!', '#fb923c');
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, pick('🔥 COMBO x5!', '🔥 连拆 x5!'), '#fb923c');
     } else if (this.combo === 10) {
       this.callbacks.onAchievementUnlock('combo_10');
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, '💥 拆迁狂魔 x10!', '#fde047');
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, pick('💥 WRECKING x10!', '💥 拆迁狂魔 x10!'), '#fde047');
     } else if (this.combo === 15) {
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, '👑 工地战神 x15!', '#38bdf8');
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, pick('👑 SITE GOD x15!', '👑 工地战神 x15!'), '#38bdf8');
     }
     const scrapMult =
       (1 + (this.progress.talents.scrap_luck ?? 0) * 0.25) *
@@ -1459,14 +1476,14 @@ export class GameEngine {
         radius: 78,
         timer: 9.0,
       });
-      this.spawnFloatingText(b.x, b.y, '沥青减速!', '#94a3b8');
+      this.spawnFloatingText(b.x, b.y, pick('TAR SLOW!', '沥青减速!'), '#94a3b8');
     } else if (b.type === 'supply') {
       this.addSkillEnergy(22);
       if (this.hp < this.maxHp) {
         this.hp = Math.min(this.maxHp, this.hp + 1);
-        this.spawnFloatingText(b.x, b.y, '+1 生命 & 能量!', '#4ade80');
+        this.spawnFloatingText(b.x, b.y, pick('+1 HP & ENERGY!', '+1 生命 & 能量!'), '#4ade80');
       } else {
-        this.spawnFloatingText(b.x, b.y, '+22 战技能量!', '#4ade80');
+        this.spawnFloatingText(b.x, b.y, pick('+22 ENERGY!', '+22 战技能量!'), '#4ade80');
       }
     }
 
@@ -1503,7 +1520,7 @@ export class GameEngine {
           z.burning = true;
           z.timer = Math.max(z.timer, 6.0);
           z.burnTick = 0.2;
-          this.spawnFloatingText(z.x, z.y, '🔥 沥青起火！', '#fb923c');
+          this.spawnFloatingText(z.x, z.y, pick('🔥 TAR IGNITED!', '🔥 沥青起火！'), '#fb923c');
         }
       }
     }
@@ -1780,10 +1797,15 @@ export class GameEngine {
             }
             sound.damage();
             this.triggerShake(8, 0.22);
-            this.spawnFloatingText(LOGICAL_WIDTH / 2, DANGER_LINE_Y - 26, '⬆️ 砖块触底 · 已退回顶部！', '#38bdf8');
+            this.spawnFloatingText(
+              LOGICAL_WIDTH / 2,
+              DANGER_LINE_Y - 26,
+              pick('⬆️ BRICKS RESET TO TOP!', '⬆️ 砖块触底 · 已退回顶部！'),
+              '#38bdf8'
+            );
             break;
           } else {
-            this.triggerGameOver('砖块突破底部防线！');
+            this.triggerGameOver(pick('PERIMETER BREACHED!', '砖块突破底部防线！'));
             return;
           }
         }
@@ -1836,7 +1858,9 @@ export class GameEngine {
         this.spawnFloatingText(
           core.x,
           core.y + 40,
-          boss.kind === 'pile_driver' ? '液压过热！主锤核心暴露！' : '核心暴露！上挑爆发！',
+          boss.kind === 'pile_driver'
+            ? pick('OVERHEATED! CORE EXPOSED!', '液压过热！主锤核心暴露！')
+            : pick('CORE EXPOSED! SMASH IT!', '核心暴露！上挑爆发！'),
           '#fde047'
         );
       } else if (boss.phase === 2 && core.hp <= core.maxHp * 0.3) {
@@ -1844,7 +1868,9 @@ export class GameEngine {
         this.spawnFloatingText(
           core.x,
           core.y + 40,
-          boss.kind === 'pile_driver' ? '⚠️ 打桩机超频狂暴！' : '⚠️ 盾构机狂暴！',
+          boss.kind === 'pile_driver'
+            ? pick('⚠️ PILE DRIVER ENRAGED!', '⚠️ 打桩机超频狂暴！')
+            : pick('⚠️ TUNNELER ENRAGED!', '⚠️ 盾构机狂暴！'),
           '#ef4444'
         );
       }
@@ -2016,7 +2042,7 @@ export class GameEngine {
             this.boss.stunTimer = 2.6;
             this.damageBossPart(core, 6 + this.modifiers.damageBonus, true);
             this.spawnShockwave(core.x, core.y, 120, 0xfde047);
-            this.spawnFloatingText(core.x, core.y - 20, '💥 重物撞击核心！破防眩晕！', '#fde047');
+            this.spawnFloatingText(core.x, core.y - 20, pick('💥 CRATE SLAM! STUNNED!', '💥 重物撞击核心！破防眩晕！'), '#fde047');
           }
         }
 
@@ -2031,7 +2057,7 @@ export class GameEngine {
     if (part.invulnerable) {
       part.hitFlash = 0.12;
       sound.brickHit(true);
-      this.spawnFloatingText(part.x, part.y, '护盾格挡!', '#94a3b8');
+      this.spawnFloatingText(part.x, part.y, pick('SHIELDED!', '护盾格挡!'), '#94a3b8');
       return;
     }
 
@@ -2062,7 +2088,7 @@ export class GameEngine {
           if (core && !core.destroyed) {
             this.boss.stunTimer = 2.5;
             this.damageBossPart(core, 8, true);
-            this.spawnFloatingText(core.x, core.y, '💥 吊篮坠爆！眩晕破防！', '#fde047');
+            this.spawnFloatingText(core.x, core.y, pick('💥 CRATE DROP! STUNNED!', '💥 吊篮坠爆！眩晕破防！'), '#fde047');
           }
         }
       }
@@ -2163,7 +2189,7 @@ export class GameEngine {
             if (Math.abs(h.x - p.x) <= p.w / 2 + h.radius && Math.abs(h.y - py) <= p.h / 2 + h.radius) {
               this.damageBossPart(p, 6 + this.modifiers.damageBonus, true);
               this.spawnShockwave(h.x, h.y, 70, 0xfde047);
-              this.spawnFloatingText(h.x, h.y, '💥 弹幕反杀！', '#fde047');
+              this.spawnFloatingText(h.x, h.y, pick('💥 COUNTER HIT!', '💥 弹幕反杀！'), '#fde047');
               hitBoss = true;
               break;
             }
@@ -2187,7 +2213,7 @@ export class GameEngine {
       ) {
         this.hazards.splice(i, 1);
         this.spawnParticles(h.x, h.y, 10, 0xef4444, 200);
-        this.takePlayerDamage(1, '被Boss弹幕击中!');
+        this.takePlayerDamage(1, pick('HIT BY ENEMY FIRE!', '被弹幕击中!'));
         continue;
       }
 
@@ -2220,7 +2246,7 @@ export class GameEngine {
           case 'scrap':
             this.scrapEarned += 6;
             this.score += 120;
-            this.spawnFloatingText(p.x, PADDLE_Y - 26, '+6 废铁', '#fbbf24');
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('+6 SCRAP', '+6 废铁'), '#fbbf24');
             break;
           case 'hp':
             if (!this.infiniteHp && this.hp < this.maxHp) {
@@ -2229,11 +2255,11 @@ export class GameEngine {
             } else {
               this.score += 350;
               this.addSkillEnergy(15);
-              this.spawnFloatingText(p.x, PADDLE_Y - 26, '❤️ 满血奖励 +350', '#4ade80');
+              this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('❤️ FULL HP +350', '❤️ 满血奖励 +350'), '#4ade80');
             }
             break;
           case 'bomb': {
-            this.spawnFloatingText(p.x, PADDLE_Y - 26, '💣 定向爆破！', '#f97316');
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('💣 BOMB BLAST!', '💣 定向爆破！'), '#f97316');
             const lowest = [...this.bricks]
               .filter((b) => !b.indestructible)
               .sort((a, b) => b.y - a.y)
@@ -2255,19 +2281,19 @@ export class GameEngine {
                 life: 8.5,
               });
             }
-            this.spawnFloatingText(p.x, PADDLE_Y - 26, '☄️ 三重分裂！', '#fde047');
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('☄️ TRIPLE BALL!', '☄️ 三重分裂！'), '#fde047');
             break;
           case 'fireball':
             this.fireballTimer = 6.0;
-            this.spawnFloatingText(p.x, PADDLE_Y - 26, '🔥 烈焰贯穿 6s！', '#fb923c');
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('🔥 FIREBALL 6s!', '🔥 烈焰贯穿 6s！'), '#fb923c');
             break;
           case 'expand':
             this.expandTimer = 8.0;
-            this.spawnFloatingText(p.x, PADDLE_Y - 26, '📏 钢筋加长 8s！', '#38bdf8');
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('📏 WIDE REBAR 8s!', '📏 钢筋加长 8s！'), '#38bdf8');
             break;
           case 'energy':
             this.addSkillEnergy(35);
-            this.spawnFloatingText(p.x, PADDLE_Y - 26, '⚡ 战技 +35%！', '#38bdf8');
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, pick('⚡ ENERGY +35%!', '⚡ 战技 +35%！'), '#38bdf8');
             break;
         }
         continue;

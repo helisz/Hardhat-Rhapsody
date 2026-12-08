@@ -111,7 +111,8 @@ function unlockAchievement(id: string): void {
   progress.achievements.push(id);
   saveProgress(progress);
   sound.cardPick();
-  achToast.textContent = `${def.icon} 成就解锁：${def.name}`;
+  const aName = getLang() === 'en' ? (ACH_EN[def.id]?.name ?? def.name) : def.name;
+  achToast.textContent = `${def.icon} ${pick('TROPHY UNLOCKED', '成就解锁')}: ${aName}`;
   achToast.classList.remove('hidden');
   if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => achToast.classList.add('hidden'), 2800);
@@ -552,8 +553,8 @@ function showCardSelection(wave: number, cards: UpgradeCard[], isBossWave = fals
       btn.innerHTML = `
         <div class="upgrade-icon">⛑️</div>
         <div class="upgrade-body">
-          <h3>紧急补给 <span class="branch-tag">工地保障</span></h3>
-          <p>所有词条已满级！直接进入下一波施工。</p>
+          <h3>${pick('Emergency Supply', '紧急补给')} <span class="branch-tag">${pick('SITE', '工地保障')}</span></h3>
+          <p>${pick('All upgrades maxed! Advance to the next wave.', '所有词条已满级！直接进入下一波施工。')}</p>
         </div>
       `;
       btn.addEventListener('click', () => {
@@ -1121,7 +1122,7 @@ function renderStatsScreen(): void {
   const list = $('history-list');
   list.innerHTML = '';
   if (progress.runHistory.length === 0) {
-    list.innerHTML = '<div class="talent-item"><div class="talent-info"><p>暂无完赛记录（关闭无敌模式挑战一局即可登榜！）</p></div></div>';
+    list.innerHTML = `<div class="talent-item"><div class="talent-info"><p>${t('noRuns')}</p></div></div>`;
     return;
   }
   progress.runHistory.forEach((rec, idx) => {
@@ -1129,8 +1130,8 @@ function renderStatsScreen(): void {
     row.className = 'talent-item';
     row.innerHTML = `
       <div class="talent-info">
-        <h3>#${idx + 1} · ${rec.score.toLocaleString()} 分 <span style="color:#fbbf24">WAVE ${rec.wave}</span></h3>
-        <p>${REBAR_CONFIGS[rec.rebarId]?.name ?? rec.rebarId} · ${rec.date}</p>
+        <h3>#${idx + 1} · ${rec.score.toLocaleString()} ${pick('PTS', '分')} <span style="color:#fbbf24">WAVE ${rec.wave}</span></h3>
+        <p>${rebarText(rec.rebarId).name} · ${rec.date}</p>
       </div>
     `;
     list.appendChild(row);
