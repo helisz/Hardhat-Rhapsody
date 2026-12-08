@@ -167,7 +167,9 @@ function applyStaticTranslations(): void {
   $('btn-pause-lang').innerHTML = `${iconImg('globe', 15)}${t('langToggle')}`;
   $('btn-pause-dev').innerHTML = `${iconImg('dev', 15)}${t('devBtn')}`;
   $('btn-pause-home').textContent = t('homeBtn');
-  $('btn-lang-title').innerHTML = `${iconImg('globe', 14)}${getLang() === 'en' ? '中文' : 'EN'}`;
+  $('btn-lang-title').innerHTML = `${iconImg('globe', 14)}${getLang() === 'en' ? 'EN' : '中文'}`;
+  $('btn-title-dev').innerHTML = iconImg('dev', 15);
+  $('btn-title-options').innerHTML = iconImg('sound', 15);
   $('ui-ws-title').innerHTML = `${iconImg('wrench', 18)}${t('workshopTitle')}`;
   $('ui-ws-talents').textContent = t('talentsHeader');
   $('ui-ws-refines').textContent = t('rebarRefineHeader');
@@ -762,8 +764,8 @@ function renderSpeedRows(): void {
 }
 
 function openPauseMenu(): void {
-  if (!engine.isRunning()) return;
-  engine.setPaused(true);
+  const inRun = engine.isRunning();
+  if (inRun) engine.setPaused(true);
   screenDev.classList.add('hidden');
   const bgmSlider = $<HTMLInputElement>('slider-bgm');
   const sfxSlider = $<HTMLInputElement>('slider-sfx');
@@ -771,6 +773,8 @@ function openPauseMenu(): void {
   sfxSlider.value = String(Math.round(progress.sfxVolume * 100));
   $('bgm-vol-val').textContent = `${bgmSlider.value}%`;
   $('sfx-vol-val').textContent = `${sfxSlider.value}%`;
+  $('btn-restart').classList.toggle('hidden', !inRun);
+  $('btn-pause-home').classList.toggle('hidden', !inRun);
   applyStaticTranslations();
   renderSpeedRows();
   screenPause.classList.remove('hidden');
@@ -778,7 +782,7 @@ function openPauseMenu(): void {
 
 function closePauseMenu(): void {
   screenPause.classList.add('hidden');
-  if (screenCards.classList.contains('hidden') && screenDev.classList.contains('hidden')) {
+  if (engine.isRunning() && screenCards.classList.contains('hidden') && screenDev.classList.contains('hidden')) {
     engine.setPaused(false);
   }
 }
@@ -905,8 +909,7 @@ function renderDevMenu(): void {
 }
 
 function openDevMenu(): void {
-  if (!engine.isRunning()) return;
-  engine.setPaused(true);
+  if (engine.isRunning()) engine.setPaused(true);
   screenPause.classList.add('hidden');
   renderDevMenu();
   screenDev.classList.remove('hidden');
@@ -914,7 +917,7 @@ function openDevMenu(): void {
 
 function closeDevMenu(): void {
   screenDev.classList.add('hidden');
-  if (screenCards.classList.contains('hidden') && screenPause.classList.contains('hidden')) {
+  if (engine.isRunning() && screenCards.classList.contains('hidden') && screenPause.classList.contains('hidden')) {
     engine.setPaused(false);
   }
 }
@@ -962,6 +965,14 @@ function toggleLanguage(): void {
 }
 
 $('btn-lang-title').addEventListener('click', toggleLanguage);
+$('btn-title-dev').addEventListener('click', () => {
+  sound.unlock();
+  openDevMenu();
+});
+$('btn-title-options').addEventListener('click', () => {
+  sound.unlock();
+  openPauseMenu();
+});
 $('btn-pause-lang').addEventListener('click', toggleLanguage);
 
 $('btn-pause-mute').addEventListener('click', () => {
