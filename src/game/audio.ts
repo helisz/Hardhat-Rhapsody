@@ -3,9 +3,9 @@ import bgm2Url from '../resource/bgm2.mp3';
 import bgm3Url from '../resource/bgm3.mp3';
 import boss1Url from '../resource/boss1.mp3';
 
-const GAMEPLAY_TRACKS = [bgm1Url, bgm2Url, bgm3Url];
+const GAMEPLAY_TRACKS = [bgm2Url, bgm3Url];
 
-type BgmMode = 'none' | 'gameplay' | 'boss';
+type BgmMode = 'none' | 'menu' | 'gameplay' | 'boss';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -42,6 +42,16 @@ class SoundEngine {
     if (this.bgmAudio && this.bgmMode !== 'none' && this.bgmAudio.paused) {
       this.bgmAudio.play().catch(() => {});
     }
+  }
+
+  public playMenuBgm(): void {
+    if (this.bgmMode === 'menu' && this.bgmAudio) {
+      if (!this._muted && this.bgmAudio.paused) {
+        this.bgmAudio.play().catch(() => {});
+      }
+      return;
+    }
+    this.startTrack(bgm1Url, 'menu');
   }
 
   public playGameplayBgm(forceNewPick = false): void {

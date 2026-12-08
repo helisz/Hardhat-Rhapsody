@@ -40,6 +40,7 @@ const hudTop = $<HTMLElement>('hud-top');
 const mobileControls = $<HTMLElement>('mobile-controls');
 const touchHint = $<HTMLElement>('touch-hint');
 const screenTitle = $<HTMLElement>('screen-title');
+const screenSelect = $<HTMLElement>('screen-select');
 const screenWorkshop = $<HTMLElement>('screen-workshop');
 const screenCards = $<HTMLElement>('screen-cards');
 const screenGameOver = $<HTMLElement>('screen-gameover');
@@ -49,6 +50,7 @@ const screenAchievements = $<HTMLElement>('screen-achievements');
 const screenStats = $<HTMLElement>('screen-stats');
 const achToast = $<HTMLElement>('ach-toast');
 const fxRedVignette = $<HTMLElement>('fx-red-vignette');
+const fxHitVignette = $<HTMLElement>('fx-hit-vignette');
 const fxWhiteFlash = $<HTMLElement>('fx-white-flash');
 const fxStageBanner = $<HTMLElement>('fx-stage-banner');
 const stageWrap = $<HTMLElement>('stage-wrap');
@@ -71,9 +73,17 @@ const engine = new GameEngine(
     onAchievementUnlock: unlockAchievement,
     onBossIntro: playBossRedWarning,
     onBossDefeated: playBossWhiteFlash,
+    onPlayerHit: playPlayerHitFlash,
   },
   progress
 );
+
+function playPlayerHitFlash(): void {
+  fxHitVignette.classList.add('hidden');
+  void fxHitVignette.offsetWidth;
+  fxHitVignette.classList.remove('hidden');
+  window.setTimeout(() => fxHitVignette.classList.add('hidden'), 300);
+}
 
 function playBossRedWarning(): void {
   fxRedVignette.classList.add('hidden');
@@ -129,6 +139,8 @@ function applyStaticTranslations(): void {
   $('ui-lbl-best').textContent = t('bestWave');
   $('ui-select-rebar').textContent = t('selectRebar');
   $('btn-start').textContent = t('startBtn');
+  $('btn-deploy').textContent = t('deployBtn');
+  $('btn-select-back').textContent = t('back');
   $('btn-workshop').textContent = t('workshopBtn');
   $('btn-achievements').textContent = t('achBtn');
   $('btn-stats').textContent = t('statsBtn');
@@ -270,31 +282,49 @@ function renderTitleScreen(): void {
   $('meta-scrap').textContent = String(progress.scrap);
   $('meta-bp').textContent = String(progress.blueprints);
   $('meta-best-wave').textContent = String(progress.bestWave);
+}
 
-  const list = $('title-rebar-list');
-  list.innerHTML = '';
+function renderWeaponSelectScreen(): void {
+  applyStaticTranslations();
+  const grid = $('select-rebar-grid');
+  grid.innerHTML = '';
   for (const id of REBAR_ORDER) {
     const cfg = rebarText(id);
-    const unlocked = progress.unlockedRebars.includes(id);
+    const refineLv = progress.rebarRefines[id] ?? 0;
     const btn = document.createElement('button');
-    btn.className = `rebar-chip ${progress.selectedRebar === id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
-    btn.innerHTML = `${getRebarIconSvg(id)}<div>${cfg.name}</div><span>${unlocked ? cfg.tag : `🔒 ${cfg.unlockCost}`}</span>`;
+    btn.className = `weapon-card ${progress.selectedRebar === id ? 'selected' : ''}`;
+    btn.innerHTML = `
+      ${getRebarIconSvg(id)}
+      <div class="weapon-card-name">${cfg.name}${refineLv > 0 ? ` +${refineLv}` : ''}</div>
+      <div class="weapon-card-tag">${cfg.tag}</div>
+      <div class="weapon-card-skill">${cfg.skillName}</div>
+    `;
     btn.addEventListener('click', () => {
       sound.unlock();
-      if (!unlocked) {
-        openWorkshop();
+      sound.playMenuBgm();
+      if (progress.selectedRebar === id) {
+        // Clicking already-selected card again deploys right away!
+        startGame();
         return;
       }
       progress.selectedRebar = id;
       saveProgress(progress);
-      renderTitleScreen();
+      renderWeaponSelectScreen();
     });
-    list.appendChild(btn);
+    grid.appendChild(btn);
   }
 
   const active = rebarText(progress.selectedRebar);
-  $('title-rebar-desc').innerHTML =
+  $('select-rebar-desc').innerHTML =
     `<strong>${active.name}</strong> · ${active.special}<br/>${pick('SKILL', '战技')} [${active.skillName}]: ${active.skillDesc}`;
+}
+
+function openWeaponSelect(): void {
+  sound.unlock();
+  sound.playMenuBgm();
+  screenTitle.classList.add('hidden');
+  screenSelect.classList.remove('hidden');
+  renderWeaponSelectScreen();
 }
 
 function renderWorkshop(): void {
@@ -553,6 +583,7 @@ function showGameOver(stats: {
 function startGame(): void {
   sound.unlock();
   screenTitle.classList.add('hidden');
+  screenSelect.classList.add('hidden');
   screenWorkshop.classList.add('hidden');
   screenGameOver.classList.add('hidden');
   screenCards.classList.add('hidden');
@@ -837,6 +868,7 @@ function toggleLanguage(): void {
   setLang(getLang() === 'en' ? 'zh' : 'en');
   applyStaticTranslations();
   renderTitleScreen();
+  if (!screenSelect.classList.contains('hidden')) renderWeaponSelectScreen();
   if (!screenWorkshop.classList.contains('hidden')) renderWorkshop();
   if (!screenAchievements.classList.contains('hidden')) renderAchievements();
   if (!screenStats.classList.contains('hidden')) renderStatsScreen();
@@ -921,9 +953,19 @@ $('dev-reset-cards').addEventListener('click', () => {
 });
 
 // UI navigation buttons
-$('btn-start').addEventListener('click', startGame);
+$('btn-start').addEventListener('click', openWeaponSelect);
+$('btn-deploy').addEventListener('click', startGame);
+$('btn-select-back').addEventListener('click', () => {
+  screenSelect.classList.add('hidden');
+  screenTitle.classList.remove('hidden');
+  renderTitleScreen();
+});
 $('btn-retry').addEventListener('click', startGame);
-$('btn-workshop').addEventListener('click', openWorkshop);
+$('btn-workshop').addEventListener('click', () => {
+  sound.unlock();
+  sound.playMenuBgm();
+  openWorkshop();
+});
 $('btn-achievements').addEventListener('click', () => {
   screenTitle.classList.add('hidden');
   screenAchievements.classList.remove('hidden');
@@ -1003,7 +1045,20 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyJ') engine.releaseUppercut();
 });
 
+// Unlock & play menu BGM (bgm1) on first interaction anywhere outside active run
+window.addEventListener(
+  'pointerdown',
+  () => {
+    sound.unlock();
+    if (!engine.isRunning()) {
+      sound.playMenuBgm();
+    }
+  },
+  { passive: true }
+);
+
 // Boot PixiJS engine
 engine.mount(pixiRoot).then(() => {
   renderTitleScreen();
+  sound.playMenuBgm();
 });

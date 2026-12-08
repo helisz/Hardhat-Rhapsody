@@ -103,6 +103,7 @@ export interface EngineCallbacks {
   onAchievementUnlock: (achievementId: string) => void;
   onBossIntro: (bossName: string) => void;
   onBossDefeated: () => void;
+  onPlayerHit: () => void;
 }
 
 export class GameEngine {
@@ -133,6 +134,9 @@ export class GameEngine {
   private hitstopTimer = 0;
   private shakeTimer = 0;
   private shakeIntensity = 0;
+  private electricJitterTimer = 0;
+  private workerHurtTimer = 0;
+  private trailEmitTimer = 0;
   private elapsed = 0;
 
   // Run stats
@@ -303,7 +307,7 @@ export class GameEngine {
   public stopRun(): void {
     this.running = false;
     this.paused = true;
-    sound.stopBgm();
+    sound.playMenuBgm();
     this.clearVisualFX();
   }
 
@@ -931,15 +935,25 @@ export class GameEngine {
   private update(dt: number): void {
     this.elapsed += dt;
 
-    // Screen shake decay
+    // Screen shake decay (heavy blast/hit shake + high-frequency electric jitter!)
+    let sx = 0;
+    let sy = 0;
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       const mag = (this.shakeTimer / 0.25) * this.shakeIntensity;
-      this.world.x = (Math.random() - 0.5) * mag * 2;
-      this.world.y = (Math.random() - 0.5) * mag * 2;
-    } else {
-      this.world.x = 0;
-      this.world.y = 0;
+      sx += (Math.random() - 0.5) * mag * 2;
+      sy += (Math.random() - 0.5) * mag * 2;
+    }
+    if (this.electricJitterTimer > 0) {
+      this.electricJitterTimer = Math.max(0, this.electricJitterTimer - dt);
+      const j = Math.sin(this.elapsed * 95) * 3.8;
+      sx += j;
+      sy += Math.cos(this.elapsed * 110) * 2.2;
+    }
+    this.world.x = sx;
+    this.world.y = sy;
+    if (this.workerHurtTimer > 0) {
+      this.workerHurtTimer = Math.max(0, this.workerHurtTimer - dt);
     }
 
     if (!this.running || this.paused) {
@@ -1103,15 +1117,44 @@ export class GameEngine {
       }
     }
 
-    // Update trail
+    // Update trail & emit projectile particles!
     this.ballTrail.push({
       x: this.ballX,
       y: this.ballY,
-      smashed: this.ballSmashed || this.ballOverdriveTimer > 0,
+      smashed: this.ballSmashed || this.ballOverdriveTimer > 0 || this.fireballTimer > 0,
       electric: this.ballElectricCharged,
     });
     if (this.ballTrail.length > 14) {
       this.ballTrail.shift();
+    }
+
+    this.trailEmitTimer += dt;
+    if (this.trailEmitTimer >= 0.032) {
+      this.trailEmitTimer = 0;
+      const skin = BALL_SKINS[this.progress.selectedBallSkin ?? 'steel'];
+      const isHot = this.ballSmashed || this.ballOverdriveTimer > 0 || this.fireballTimer > 0;
+      if (isHot) {
+        this.spawnParticles(this.ballX, this.ballY, 2, 0xf97316, 85, -40);
+        this.spawnParticles(this.ballX, this.ballY, 1, 0xfef08a, 60, -20);
+      } else if (this.ballElectricCharged) {
+        this.spawnParticles(this.ballX, this.ballY, 2, 0x38bdf8, 95, 0);
+      } else {
+        this.spawnParticles(this.ballX, this.ballY, 1, skin.trail, 45, 20);
+      }
+      for (const sb of this.subBalls) {
+        this.spawnParticles(sb.x, sb.y, 1, 0xfde047, 50, 0);
+      }
+      for (const h of this.hazards) {
+        if (h.reflected) {
+          this.spawnParticles(h.x, h.y, 2, 0xfef08a, 75, 0);
+        } else if (h.kind === 'steam_orb') {
+          this.spawnParticles(h.x, h.y, 1, 0xe0f2fe, 35, -70);
+        } else if (h.kind === 'magma_spark' || h.kind === 'quake_shard') {
+          this.spawnParticles(h.x, h.y, 1, 0xf97316, 55, 20);
+        } else {
+          this.spawnParticles(h.x, h.y, 1, h.color, 40, 20);
+        }
+      }
     }
   }
 
@@ -1405,11 +1448,14 @@ export class GameEngine {
     }
 
     sound.explosion();
-    this.hitstopTimer = Math.max(this.hitstopTimer, 0.04);
-    this.triggerShake(8 + chainDepth * 2, 0.25);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+    this.triggerShake(9.5 + chainDepth * 2.2, 0.28);
+    // Dual shockwave rings (white inner + orange outer) + smoke & sparks!
+    this.spawnShockwave(x, y, radius * 0.65, 0xfef9c3);
     this.spawnShockwave(x, y, radius, 0xf97316);
-    this.spawnParticles(x, y, 26, 0xf97316, 360);
-    this.spawnParticles(x, y, 12, 0xfef08a, 240);
+    this.spawnParticles(x, y, 22, 0xf97316, 360, 260);
+    this.spawnParticles(x, y, 10, 0xfef08a, 240, 120);
+    this.spawnParticles(x, y, 8, 0x64748b, 95, -90);
 
     // Copy array because chain explosions mutate bricks
     const targets = [...this.bricks];
@@ -1434,6 +1480,7 @@ export class GameEngine {
 
   private triggerChainLightning(x: number, y: number, jumps: number, excludeId: number): void {
     sound.electric();
+    this.electricJitterTimer = Math.max(this.electricJitterTimer, 0.18);
     const elecResonance = this.getBranchCount('electric') >= 3;
     const totalJumps = jumps + (elecResonance ? 2 : 0);
     const candidates = this.bricks
@@ -1549,7 +1596,12 @@ export class GameEngine {
     for (const b of this.bricks) {
       if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
       if (b.shakeTimer > 0) b.shakeTimer = Math.max(0, b.shakeTimer - dt);
-      if (b.paralyzeTimer > 0) b.paralyzeTimer = Math.max(0, b.paralyzeTimer - dt);
+      if (b.paralyzeTimer > 0) {
+        b.paralyzeTimer = Math.max(0, b.paralyzeTimer - dt);
+        if (Math.random() < dt * 3.5) {
+          this.spawnParticles(b.x + (Math.random() - 0.5) * b.w * 0.7, b.y, 1, 0x38bdf8, 65, -30);
+        }
+      }
 
       if (b.type === 'mixer' && b.paralyzeTimer <= 0) {
         b.mixerTimer -= dt;
@@ -2121,22 +2173,26 @@ export class GameEngine {
   }
 
   private takePlayerDamage(amount: number, reason: string): void {
+    this.workerHurtTimer = 0.28;
+    this.callbacks.onPlayerHit();
+    this.spawnParticles(this.paddleX, PADDLE_Y + 12, 14, 0xef4444, 240);
+
     if (this.infiniteHp) {
       sound.damage();
-      this.triggerShake(6, 0.18);
-      this.spawnFloatingText(LOGICAL_WIDTH / 2, DANGER_LINE_Y - 24, `无限HP · ${reason}`, '#fbbf24');
+      this.triggerShake(7, 0.2);
+      this.spawnFloatingText(LOGICAL_WIDTH / 2, DANGER_LINE_Y - 24, `GOD · ${reason}`, '#fbbf24');
       this.emitHud();
       return;
     }
 
     this.hp = Math.max(0, this.hp - amount);
     sound.damage();
-    this.triggerShake(10, 0.28);
+    this.triggerShake(12, 0.3);
     this.spawnFloatingText(LOGICAL_WIDTH / 2, DANGER_LINE_Y - 24, `-${amount} HP · ${reason}`, '#f87171');
     this.emitHud();
 
     if (this.hp <= 0) {
-      this.triggerGameOver('生命耗尽！');
+      this.triggerGameOver(pick('OUT OF HP!', '生命耗尽！'));
     }
   }
 
@@ -2164,21 +2220,25 @@ export class GameEngine {
     this.shakeTimer = Math.max(this.shakeTimer, duration);
   }
 
-  private spawnParticles(x: number, y: number, count: number, color: number, speed: number): void {
+  private spawnParticles(x: number, y: number, count: number, color: number, speed: number, gravity = 340): void {
+    const MAX_PARTICLES = 260;
     for (let i = 0; i < count; i++) {
+      if (this.particles.length >= MAX_PARTICLES) {
+        this.particles.shift();
+      }
       const a = Math.random() * Math.PI * 2;
       const sp = speed * (0.3 + Math.random() * 0.7);
-      const life = 0.22 + Math.random() * 0.34;
+      const life = 0.2 + Math.random() * 0.32;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
-        size: 2.5 + Math.random() * 4.5,
+        size: 2.2 + Math.random() * 4.2,
         color,
         life,
         maxLife: life,
-        gravity: 340,
+        gravity,
       });
     }
   }
@@ -3010,9 +3070,10 @@ export class GameEngine {
     g.circle(ux - 19, headY + 2, 5).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 2 });
     g.circle(ux + 19, headY + 2, 5).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 2 });
 
-    // Wide stout uncle face
+    // Wide stout uncle face (flashes red/white briefly when hurt!)
+    const faceFill = this.workerHurtTimer > 0 ? 0xfca5a5 : 0xf5b887;
     g.ellipse(ux, headY + 2, 19, 15)
-      .fill({ color: 0xf5b887 })
+      .fill({ color: faceFill })
       .stroke({ color: 0x090d16, width: 2.4 });
 
     // Fierce thick eyebrows & dark eyes

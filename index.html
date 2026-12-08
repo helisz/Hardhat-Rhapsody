@@ -23,6 +23,7 @@
 
         <!-- Stage / Boss Cinematic Overlays -->
         <div id="fx-red-vignette" class="fx-red-vignette hidden"></div>
+        <div id="fx-hit-vignette" class="fx-hit-vignette hidden"></div>
         <div id="fx-white-flash" class="fx-white-flash hidden"></div>
         <div id="fx-stage-banner" class="fx-stage-banner hidden">STAGE 1 CLEARED!</div>
 
@@ -91,32 +92,29 @@
           </button>
         </footer>
 
-        <!-- Title / Home Overlay -->
-        <section id="screen-title" class="overlay-screen">
+        <!-- Title / Home Overlay (Centered Giant Logo over Live Skyline) -->
+        <section id="screen-title" class="overlay-screen title-screen">
           <div style="display: flex; gap: 6px; align-items: center">
             <div id="ui-hazard-top" class="hazard-banner" style="flex: 1">⚠️ HARDHAT ZONE ⚠️</div>
-            <button id="btn-lang-title" class="icon-btn" style="height: auto; padding: 5px 8px">EN/中</button>
-          </div>
-          <h1 class="game-title">
-            <span id="ui-title-main" class="title-main">HARDHAT RHAPSODY</span>
-            <span id="ui-title-sub" class="title-sub">TEMPERED REBAR</span>
-          </h1>
-          <p id="ui-tagline" class="game-tagline"></p>
-
-          <div class="meta-bar">
-            <div class="meta-chip">🔩 <span id="ui-lbl-scrap">SCRAP</span> <strong id="meta-scrap">0</strong></div>
-            <div class="meta-chip">📐 <span id="ui-lbl-bp">BP</span> <strong id="meta-bp">0</strong></div>
-            <div class="meta-chip">🏆 <span id="ui-lbl-best">BEST</span> <strong id="meta-best-wave">1</strong></div>
+            <button id="btn-lang-title" class="icon-btn" style="height: auto; padding: 5px 8px">中文</button>
           </div>
 
-          <div class="rebar-selector-card">
-            <div id="ui-select-rebar" class="section-label">SELECT REBAR WEAPON</div>
-            <div id="title-rebar-list" class="rebar-grid"></div>
-            <div id="title-rebar-desc" class="rebar-desc"></div>
+          <div class="title-hero">
+            <h1 class="game-title">
+              <span id="ui-title-main" class="title-main">HARDHAT RHAPSODY</span>
+              <span id="ui-title-sub" class="title-sub">TEMPERED REBAR</span>
+            </h1>
+            <p id="ui-tagline" class="game-tagline"></p>
+
+            <div class="meta-bar" style="margin-top: calc(14 * var(--u))">
+              <div class="meta-chip">🔩 <span id="ui-lbl-scrap">SCRAP</span> <strong id="meta-scrap">0</strong></div>
+              <div class="meta-chip">📐 <span id="ui-lbl-bp">BP</span> <strong id="meta-bp">0</strong></div>
+              <div class="meta-chip">🏆 <span id="ui-lbl-best">BEST</span> <strong id="meta-best-wave">1</strong></div>
+            </div>
           </div>
 
           <div class="action-stack">
-            <button id="btn-start" class="primary-btn">🔨 START DEMOLITION</button>
+            <button id="btn-start" class="primary-btn start-hero-btn">🔨 START</button>
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
               <button id="btn-workshop" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">🏗️ WORKSHOP</button>
               <button id="btn-achievements" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">🏆 TROPHIES</button>
@@ -125,6 +123,17 @@
           </div>
 
           <div id="ui-controls-guide" class="controls-guide"></div>
+        </section>
+
+        <!-- Dedicated Weapon Loadout Select Screen (2x3 Large Cards) -->
+        <section id="screen-select" class="overlay-screen hidden">
+          <div class="modal-header">
+            <h2 id="ui-select-rebar" class="modal-title" style="text-align: left">SELECT YOUR REBAR</h2>
+            <button id="btn-select-back" class="buy-btn">BACK</button>
+          </div>
+          <div id="select-rebar-grid" class="weapon-card-grid"></div>
+          <div id="select-rebar-desc" class="rebar-desc"></div>
+          <button id="btn-deploy" class="primary-btn start-hero-btn">🔨 DEPLOY TO SITE</button>
         </section>
 
         <!-- Workshop Modal -->
