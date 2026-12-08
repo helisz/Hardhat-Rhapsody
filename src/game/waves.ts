@@ -9,6 +9,7 @@ import {
   ROW_STEP,
   WAVE_AFFIXES,
 } from './config';
+import { pick } from './i18n';
 import type { BossState, Brick, BrickShape, BrickType, WaveAffix, WaveAffixId } from './types';
 
 let nextBrickId = 1;
@@ -169,7 +170,7 @@ function createShieldTunnelerBoss(wave: number): BossState {
 
   return {
     kind: 'shield_tunneler',
-    name: '巨型盾构机 MK-' + tier,
+    name: pick('GIANT TUNNELER MK-' + tier, '巨型盾构机 MK-' + tier),
     wave,
     phase: 1,
     x: cx,
@@ -252,7 +253,7 @@ function createCraneLordBoss(wave: number): BossState {
 
   return {
     kind: 'crane_lord',
-    name: '多臂塔吊领主 MK-' + tier,
+    name: pick('CRANE LORD MK-' + tier, '多臂塔吊领主 MK-' + tier),
     wave,
     phase: 1,
     x: cx,
@@ -355,7 +356,7 @@ function createPileDriverBoss(wave: number): BossState {
 
   return {
     kind: 'pile_driver',
-    name: '巨型液压打桩机 MK-' + tier,
+    name: pick('PILE DRIVER MK-' + tier, '巨型液压打桩机 MK-' + tier),
     wave,
     phase: 1,
     x: cx,
@@ -448,10 +449,10 @@ export function generateWave(wave: number): WaveSpawnResult {
 
     const formationName =
       bossIdx === 0
-        ? 'BOSS战 · 巨型盾构机'
+        ? pick('BOSS · GIANT TUNNELER', 'BOSS战 · 巨型盾构机')
         : bossIdx === 1
-          ? 'BOSS战 · 多臂塔吊'
-          : '终极BOSS · 液压打桩机';
+          ? pick('BOSS · CRANE LORD', 'BOSS战 · 多臂塔吊')
+          : pick('FINAL BOSS · PILE DRIVER', '终极BOSS · 液压打桩机');
 
     return {
       bricks: escortBricks,
@@ -470,8 +471,7 @@ export function generateWave(wave: number): WaveSpawnResult {
   const patternIndex = wave === 1 ? 0 : (wave - 1) % 6;
 
   if (patternIndex === 0) {
-    // Classic staggered construction wall
-    formationName = wave === 1 ? '热身拆迁墙' : '工地标准阵';
+    formationName = wave === 1 ? pick('WARMUP WALL', '热身拆迁墙') : pick('SITE WALL', '工地标准阵');
     const rows = Math.min(6, 4 + Math.floor(wave / 3));
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -498,8 +498,7 @@ export function generateWave(wave: number): WaveSpawnResult {
       }
     }
   } else if (patternIndex === 1) {
-    // Honeycomb Fortress (蜂窝堡垒阵): tough exterior, explosive & electric core
-    formationName = '蜂窝堡垒阵';
+    formationName = pick('HONEYCOMB FORT', '蜂窝堡垒阵');
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         const isBorder = r === 0 || r === 4 || c === 0 || c === GRID_COLS - 1;
@@ -516,8 +515,7 @@ export function generateWave(wave: number): WaveSpawnResult {
       }
     }
   } else if (patternIndex === 2) {
-    // Pillar Funnel (工地承重柱 - 窄道漏斗阵)
-    formationName = '工地承重柱';
+    formationName = pick('PILLAR FUNNEL', '工地承重柱');
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (r === 4 && (c === 1 || c === 2 || c === 5 || c === 6)) {
@@ -535,8 +533,7 @@ export function generateWave(wave: number): WaveSpawnResult {
       }
     }
   } else if (patternIndex === 3) {
-    // Blast Rush (狂暴爆破潮)
-    formationName = '狂暴爆破潮';
+    formationName = pick('BLAST RUSH', '狂暴爆破潮');
     descendInterval = Math.max(3.8, descendInterval * 0.78);
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -551,8 +548,7 @@ export function generateWave(wave: number): WaveSpawnResult {
       }
     }
   } else if (patternIndex === 4) {
-    // Cross Steel Fortress (十字钢铁要塞)
-    formationName = '十字钢铁要塞';
+    formationName = pick('STEEL CROSS', '十字钢铁要塞');
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         const isCross = r === 2 || c === 3 || c === 4;
@@ -568,8 +564,7 @@ export function generateWave(wave: number): WaveSpawnResult {
       }
     }
   } else {
-    // Tesla Maze (高压雷阵)
-    formationName = '高压雷阵';
+    formationName = pick('TESLA MAZE', '高压雷阵');
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (r === 3 && (c === 2 || c === 5)) {

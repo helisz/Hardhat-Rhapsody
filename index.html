@@ -10,7 +10,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#0f172a" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <title>工地狂想曲：百炼钢筋</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap" rel="stylesheet" />
+    <title>HARDHAT RHAPSODY</title>
   </head>
   <body>
     <div id="app">
@@ -28,7 +31,7 @@
           <div class="hud-row">
             <div class="hud-pill hp-pill">
               <span class="label">HP</span>
-              <span id="hud-hp" class="value">∞</span>
+              <span id="hud-hp" class="value">5/5</span>
             </div>
             <div class="hud-pill wave-pill">
               <span id="hud-wave" class="value">WAVE 1</span>
@@ -83,45 +86,45 @@
           </button>
 
           <button id="btn-smash" class="ctrl-btn smash-btn">
-            <div class="btn-title">💪 上挑重击</div>
-            <div id="smash-status-text" class="btn-sub">点击 / 按住</div>
+            <div id="smash-btn-title" class="btn-title">💪 UPPERCUT</div>
+            <div id="smash-status-text" class="btn-sub">TAP / SWIPE UP</div>
           </button>
         </footer>
 
         <!-- Title / Home Overlay -->
         <section id="screen-title" class="overlay-screen">
-          <div class="hazard-banner">⚠️ 施工重地 · 闲人免进 ⚠️</div>
+          <div style="display: flex; gap: 6px; align-items: center">
+            <div id="ui-hazard-top" class="hazard-banner" style="flex: 1">⚠️ HARDHAT ZONE ⚠️</div>
+            <button id="btn-lang-title" class="icon-btn" style="height: auto; padding: 5px 8px">EN/中</button>
+          </div>
           <h1 class="game-title">
-            <span class="title-main">工地狂想曲</span>
-            <span class="title-sub">百炼钢筋</span>
+            <span id="ui-title-main" class="title-main">HARDHAT RHAPSODY</span>
+            <span id="ui-title-sub" class="title-sub">TEMPERED REBAR</span>
           </h1>
-          <p class="game-tagline">弧线U型钢筋控球 · 上挑重击穿甲 · 爆破雷电清屏</p>
+          <p id="ui-tagline" class="game-tagline"></p>
 
           <div class="meta-bar">
-            <div class="meta-chip">🔩 废铁 <strong id="meta-scrap">0</strong></div>
-            <div class="meta-chip">📐 图纸 <strong id="meta-bp">0</strong></div>
-            <div class="meta-chip">🏆 最高波次 <strong id="meta-best-wave">1</strong></div>
+            <div class="meta-chip">🔩 <span id="ui-lbl-scrap">SCRAP</span> <strong id="meta-scrap">0</strong></div>
+            <div class="meta-chip">📐 <span id="ui-lbl-bp">BP</span> <strong id="meta-bp">0</strong></div>
+            <div class="meta-chip">🏆 <span id="ui-lbl-best">BEST</span> <strong id="meta-best-wave">1</strong></div>
           </div>
 
           <div class="rebar-selector-card">
-            <div class="section-label">出战钢筋形态（点击切换）</div>
+            <div id="ui-select-rebar" class="section-label">SELECT REBAR WEAPON</div>
             <div id="title-rebar-list" class="rebar-grid"></div>
             <div id="title-rebar-desc" class="rebar-desc"></div>
           </div>
 
           <div class="action-stack">
-            <button id="btn-start" class="primary-btn">🔨 扛起钢筋 · 开始施工</button>
+            <button id="btn-start" class="primary-btn">🔨 START DEMOLITION</button>
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
-              <button id="btn-workshop" class="secondary-btn" style="font-size: 13px; padding: 12px 6px">🏗️ 工坊</button>
-              <button id="btn-achievements" class="secondary-btn" style="font-size: 13px; padding: 12px 6px">🏆 成就</button>
-              <button id="btn-stats" class="secondary-btn" style="font-size: 13px; padding: 12px 6px">📊 战报</button>
+              <button id="btn-workshop" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">🏗️ WORKSHOP</button>
+              <button id="btn-achievements" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">🏆 TROPHIES</button>
+              <button id="btn-stats" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">📊 RECORDS</button>
             </div>
           </div>
 
-          <div class="controls-guide">
-            📱 手机操作：手指左右滑动控制钢筋，上滑或点【上挑重击】打出暴击！<br />
-            💻 电脑操作：鼠标移动控钢筋，左键上挑重击，右键震地波，空格 / Esc 调出主菜单
-          </div>
+          <div id="ui-controls-guide" class="controls-guide"></div>
         </section>
 
         <!-- Workshop Modal -->
@@ -221,20 +224,21 @@
         <!-- Basic Pause Menu Modal (Floating Frosted Glass) -->
         <section id="screen-pause" class="overlay-screen modal-backdrop hidden">
           <div class="modal-card">
-            <div class="hazard-banner">⏸️ 施工暂停 · 基本菜单 ⏸️</div>
-            <h2 class="modal-title">游戏菜单</h2>
+            <div id="ui-pause-banner" class="hazard-banner">⏸️ SITE PAUSED ⏸️</div>
+            <h2 id="ui-pause-title" class="modal-title">GAME MENU</h2>
 
             <div class="rebar-selector-card">
-              <div class="section-label">游戏速度（实时生效）</div>
+              <div id="ui-game-speed" class="section-label">GAME SPEED</div>
               <div id="pause-speed-row" class="speed-grid"></div>
             </div>
 
             <div class="action-stack" style="margin-top: 8px">
-              <button id="btn-resume" class="primary-btn">▶ 继续施工</button>
-              <button id="btn-restart" class="secondary-btn">🔄 重开本局</button>
-              <button id="btn-pause-mute" class="secondary-btn">🔊 音效：开启</button>
-              <button id="btn-pause-dev" class="secondary-btn">🛠️ 开发者模式菜单</button>
-              <button id="btn-pause-home" class="secondary-btn">🏠 返回主界面</button>
+              <button id="btn-resume" class="primary-btn">▶ RESUME</button>
+              <button id="btn-restart" class="secondary-btn">🔄 RESTART RUN</button>
+              <button id="btn-pause-mute" class="secondary-btn">🔊 SOUND: ON</button>
+              <button id="btn-pause-lang" class="secondary-btn">🌐 LANG: EN / 中文</button>
+              <button id="btn-pause-dev" class="secondary-btn">🛠️ DEVELOPER MODE</button>
+              <button id="btn-pause-home" class="secondary-btn">🏠 MAIN MENU</button>
             </div>
           </div>
         </section>

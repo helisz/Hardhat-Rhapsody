@@ -13,6 +13,7 @@
   --red: #ef4444;
   --text: #f1f5f9;
   --muted: #94a3b8;
+  --display-font: 'Black Ops One', Impact, 'Arial Black', system-ui, sans-serif;
   --rivets: radial-gradient(circle at 6px 6px, #94a3b8 0 1.6px, #0f172a 1.6px 2.6px, transparent 2.8px),
     radial-gradient(circle at calc(100% - 6px) 6px, #94a3b8 0 1.6px, #0f172a 1.6px 2.6px, transparent 2.8px),
     radial-gradient(circle at 6px calc(100% - 6px), #94a3b8 0 1.6px, #0f172a 1.6px 2.6px, transparent 2.8px),
@@ -136,8 +137,9 @@ body {
   z-index: 55;
   pointer-events: none;
   text-align: center;
-  font-size: calc(32 * var(--u));
-  font-weight: 900;
+  font-family: var(--display-font);
+  font-size: calc(34 * var(--u));
+  font-weight: 400;
   letter-spacing: 2px;
   white-space: nowrap;
   color: #f8fafc;
@@ -146,7 +148,7 @@ body {
 }
 
 .fx-stage-banner.boss-gold {
-  font-size: calc(34 * var(--u));
+  font-size: calc(36 * var(--u));
   background: linear-gradient(180deg, #fef9c3 0%, #facc15 55%, #ea580c 100%);
   -webkit-background-clip: text;
   color: transparent;
@@ -220,11 +222,11 @@ body {
 }
 
 .wave-pill .value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: calc(13 * var(--u));
-  font-weight: 900;
+  font-family: var(--display-font);
+  font-size: calc(14 * var(--u));
+  font-weight: 400;
   color: var(--amber-bright);
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
 }
 
 .score-pill {
@@ -620,8 +622,9 @@ body {
 }
 
 .title-main {
-  font-size: calc(33 * var(--u));
-  font-weight: 900;
+  font-family: var(--display-font);
+  font-size: calc(34 * var(--u));
+  font-weight: 400;
   letter-spacing: 2px;
   background: linear-gradient(180deg, #fef08a 0%, #f59e0b 60%, #ea580c 100%);
   -webkit-background-clip: text;
@@ -629,10 +632,11 @@ body {
 }
 
 .title-sub {
+  font-family: var(--display-font);
   font-size: calc(18 * var(--u));
-  font-weight: 900;
+  font-weight: 400;
   color: #e2e8f0;
-  letter-spacing: 5px;
+  letter-spacing: 4px;
   margin-top: calc(4 * var(--u));
 }
 
@@ -947,9 +951,10 @@ body {
 
 .modal-title {
   text-align: center;
-  font-size: calc(20 * var(--u));
-  font-weight: 900;
-  letter-spacing: 1px;
+  font-family: var(--display-font);
+  font-size: calc(22 * var(--u));
+  font-weight: 400;
+  letter-spacing: 1.5px;
 }
 
 .card-choices {

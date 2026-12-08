@@ -12,6 +12,18 @@ import {
 } from './game/config';
 import { sound } from './game/audio';
 import { loadProgress, saveProgress } from './game/storage';
+import {
+  ACH_EN,
+  AFFIX_EN,
+  CARD_EN,
+  getLang,
+  pick,
+  REBAR_EN,
+  setLang,
+  SKIN_EN,
+  t,
+  TALENT_EN,
+} from './game/i18n';
 import { GameEngine, type PickupKind } from './game/GameEngine';
 import type { HudSnapshot, MetaProgress, RebarId, UpgradeCard, WaveAffixId } from './game/types';
 
@@ -91,6 +103,56 @@ function unlockAchievement(id: string): void {
   toastTimer = window.setTimeout(() => achToast.classList.add('hidden'), 2800);
 }
 
+function rebarText(id: RebarId) {
+  const cfg = REBAR_CONFIGS[id];
+  if (getLang() === 'en' && REBAR_EN[id]) {
+    return { ...cfg, ...REBAR_EN[id] };
+  }
+  return cfg;
+}
+
+function cardText(card: UpgradeCard) {
+  if (getLang() === 'en' && CARD_EN[card.id]) {
+    return { ...card, ...CARD_EN[card.id] };
+  }
+  return card;
+}
+
+function applyStaticTranslations(): void {
+  document.title = pick('HARDHAT RHAPSODY', '工地狂想曲：百炼钢筋');
+  $('ui-hazard-top').textContent = t('hazardTop');
+  $('ui-title-main').textContent = t('titleMain');
+  $('ui-title-sub').textContent = t('titleSub');
+  $('ui-tagline').textContent = t('tagline');
+  $('ui-lbl-scrap').textContent = t('scrap');
+  $('ui-lbl-bp').textContent = t('blueprints');
+  $('ui-lbl-best').textContent = t('bestWave');
+  $('ui-select-rebar').textContent = t('selectRebar');
+  $('btn-start').textContent = t('startBtn');
+  $('btn-workshop').textContent = t('workshopBtn');
+  $('btn-achievements').textContent = t('achBtn');
+  $('btn-stats').textContent = t('statsBtn');
+  $('ui-controls-guide').innerHTML = t('controlsGuide');
+  $('touch-hint').textContent = t('touchHint');
+  $('smash-btn-title').textContent = t('smashTitle');
+  $('ui-pause-banner').textContent = t('pauseBanner');
+  $('ui-pause-title').textContent = t('pauseTitle');
+  $('ui-game-speed').textContent = t('gameSpeed');
+  $('btn-resume').textContent = t('resumeBtn');
+  $('btn-restart').textContent = t('restartBtn');
+  $('btn-pause-mute').textContent = progress.soundMuted ? t('soundOff') : t('soundOn');
+  $('btn-pause-lang').textContent = t('langToggle');
+  $('btn-pause-dev').textContent = t('devBtn');
+  $('btn-pause-home').textContent = t('homeBtn');
+  $('btn-lang-title').textContent = getLang() === 'en' ? '中文' : 'EN';
+  $('btn-retry').textContent = t('retryBtn');
+  $('btn-go-home').textContent = t('goHomeBtn');
+  $('btn-workshop-back').textContent = t('backHome');
+  $('btn-ach-back').textContent = t('back');
+  $('btn-stats-back').textContent = t('back');
+  $('btn-dev-close').textContent = t('devClose');
+}
+
 function updateHud(hud: HudSnapshot): void {
   lastHudWave = hud.wave;
   $('hud-hp').textContent = hud.maxHp >= 9999 ? '∞' : `${hud.hp}/${hud.maxHp}`;
@@ -100,7 +162,9 @@ function updateHud(hud: HudSnapshot): void {
   $('hud-scrap').textContent = `🔩 ${hud.scrapEarned}`;
 
   const affixEl = $('hud-affix');
-  affixEl.textContent = hud.affix.id === 'none' ? '标准施工' : `词缀 · ${hud.affix.name}`;
+  const affixName = getLang() === 'en' ? (AFFIX_EN[hud.affix.id]?.name ?? hud.affix.name) : hud.affix.name;
+  affixEl.textContent =
+    hud.affix.id === 'none' ? affixName : `${pick('AFFIX', '词缀')} · ${affixName}`;
   affixEl.style.borderColor = hud.affix.color;
   affixEl.style.color = hud.affix.color;
 
@@ -115,18 +179,36 @@ function updateHud(hud: HudSnapshot): void {
   // Deck & Resonance HUD
   const totalCards = hud.activeCards.reduce((sum, c) => sum + c.count, 0);
   const activeResCount = hud.resonances.filter((r) => r.active).length;
-  $('btn-deck').textContent = activeResCount > 0 ? `🃏 卡组(${totalCards}) ✨${activeResCount}` : `🃏 卡组(${totalCards})`;
+  $('btn-deck').textContent =
+    activeResCount > 0
+      ? `🃏 ${t('deckLabel')}(${totalCards}) ✨${activeResCount}`
+      : `🃏 ${t('deckLabel')}(${totalCards})`;
 
   const deckRes = $('deck-resonances');
   deckRes.innerHTML = hud.resonances
-    .map((r) => `<span class="res-badge ${r.active ? 'active' : ''}">${r.label} ${r.count}/3</span>`)
+    .map((r) => {
+      const lbl =
+        getLang() === 'en'
+          ? r.branch === 'explosive'
+            ? '🔥BLAST'
+            : r.branch === 'smash'
+              ? '💪SMASH'
+              : '⚡VOLT'
+          : r.label;
+      return `<span class="res-badge ${r.active ? 'active' : ''}">${lbl} ${r.count}/3</span>`;
+    })
     .join('');
 
   const deckCards = $('deck-cards');
   deckCards.innerHTML =
     hud.activeCards.length === 0
-      ? '<span class="mini-card-tag">尚未装备强化卡</span>'
-      : hud.activeCards.map((c) => `<span class="mini-card-tag">${c.name} ×${c.count}</span>`).join('');
+      ? `<span class="mini-card-tag">${t('noCards')}</span>`
+      : hud.activeCards
+          .map((c) => {
+            const cname = getLang() === 'en' ? (CARD_EN[c.id]?.name ?? c.name) : c.name;
+            return `<span class="mini-card-tag">${cname} ×${c.count}</span>`;
+          })
+          .join('');
 
   // Boss Bar
   const bossBar = $('boss-bar');
@@ -141,9 +223,9 @@ function updateHud(hud: HudSnapshot): void {
   }
 
   // Skill button (dynamic per rebar!)
-  const activeRebarCfg = REBAR_CONFIGS[hud.rebarId];
+  const activeRebarCfg = rebarText(hud.rebarId);
   $('skill-btn-title').textContent = activeRebarCfg.skillName;
-  $('skill-energy-text').textContent = hud.skillEnergy >= 100 ? '点击释放!' : `${hud.skillEnergy}%`;
+  $('skill-energy-text').textContent = hud.skillEnergy >= 100 ? t('skillReady') : `${hud.skillEnergy}%`;
   $('skill-energy-bar').style.width = `${hud.skillEnergy}%`;
   btnSkill.disabled = hud.skillEnergy < 100;
   btnSkill.classList.toggle('ready', hud.skillEnergy >= 100);
@@ -152,12 +234,12 @@ function updateHud(hud: HudSnapshot): void {
   btnSmash.classList.toggle('sweet-spot', hud.smashReadyInWindow);
   btnSmash.classList.toggle('cooling', hud.smashCooldownRatio > 0.05);
   $('smash-status-text').textContent = hud.smashReadyInWindow
-    ? '⚡ 绝佳时机！'
+    ? t('smashReady')
     : hud.smashCooldownRatio > 0.05
-      ? '冷却中...'
+      ? t('smashCool')
       : hud.rebarId === 'magnet'
-        ? '按住吸附 / 点按上挑'
-        : '点按 / 上滑触发';
+        ? t('smashHold')
+        : t('smashTap');
 }
 
 function getRebarIconSvg(id: RebarId): string {
@@ -184,19 +266,19 @@ function getRebarIconSvg(id: RebarId): string {
 }
 
 function renderTitleScreen(): void {
+  applyStaticTranslations();
   $('meta-scrap').textContent = String(progress.scrap);
   $('meta-bp').textContent = String(progress.blueprints);
   $('meta-best-wave').textContent = String(progress.bestWave);
-  $('btn-pause-mute').textContent = progress.soundMuted ? '🔇 音效：关闭' : '🔊 音效：开启';
 
   const list = $('title-rebar-list');
   list.innerHTML = '';
   for (const id of REBAR_ORDER) {
-    const cfg = REBAR_CONFIGS[id];
+    const cfg = rebarText(id);
     const unlocked = progress.unlockedRebars.includes(id);
     const btn = document.createElement('button');
     btn.className = `rebar-chip ${progress.selectedRebar === id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
-    btn.innerHTML = `${getRebarIconSvg(id)}<div>${cfg.name}</div><span>${unlocked ? cfg.tag : `🔒 ${cfg.unlockCost}废铁`}</span>`;
+    btn.innerHTML = `${getRebarIconSvg(id)}<div>${cfg.name}</div><span>${unlocked ? cfg.tag : `🔒 ${cfg.unlockCost}`}</span>`;
     btn.addEventListener('click', () => {
       sound.unlock();
       if (!unlocked) {
@@ -210,9 +292,9 @@ function renderTitleScreen(): void {
     list.appendChild(btn);
   }
 
-  const active = REBAR_CONFIGS[progress.selectedRebar];
+  const active = rebarText(progress.selectedRebar);
   $('title-rebar-desc').innerHTML =
-    `<strong>${active.name}</strong> · ${active.special}<br/>战技【${active.skillName}】：${active.skillDesc}`;
+    `<strong>${active.name}</strong> · ${active.special}<br/>${pick('SKILL', '战技')} [${active.skillName}]: ${active.skillDesc}`;
 }
 
 function renderWorkshop(): void {
@@ -221,27 +303,29 @@ function renderWorkshop(): void {
 
   const talentList = $('talent-list');
   talentList.innerHTML = '';
-  for (const t of WORKSHOP_TALENTS) {
-    const lv = progress.talents[t.id] ?? 0;
-    const isMax = lv >= t.maxLevel;
-    const cost = t.baseCost + lv * t.costStep;
+  for (const tItem of WORKSHOP_TALENTS) {
+    const lv = progress.talents[tItem.id] ?? 0;
+    const isMax = lv >= tItem.maxLevel;
+    const cost = tItem.baseCost + lv * tItem.costStep;
+    const tName = getLang() === 'en' ? (TALENT_EN[tItem.id]?.name ?? tItem.name) : tItem.name;
+    const tDesc = getLang() === 'en' ? (TALENT_EN[tItem.id]?.desc ?? tItem.desc) : tItem.desc;
     const row = document.createElement('div');
     row.className = 'talent-item';
     row.innerHTML = `
       <div class="talent-info">
-        <h3>${t.name} <span style="color:#fbbf24">Lv.${lv}/${t.maxLevel}</span></h3>
-        <p>${t.desc}</p>
+        <h3>${tName} <span style="color:#fbbf24">Lv.${lv}/${tItem.maxLevel}</span></h3>
+        <p>${tDesc}</p>
       </div>
     `;
     const btn = document.createElement('button');
     btn.className = 'buy-btn';
     btn.disabled = isMax || progress.scrap < cost;
-    btn.textContent = isMax ? '已满级' : `🔩 ${cost}`;
+    btn.textContent = isMax ? t('maxed') : `🔩 ${cost}`;
     btn.addEventListener('click', () => {
       sound.unlock();
       if (isMax || progress.scrap < cost) return;
       progress.scrap -= cost;
-      progress.talents[t.id] = lv + 1;
+      progress.talents[tItem.id] = lv + 1;
       saveProgress(progress);
       sound.cardPick();
       engine.setProgress(progress);
@@ -254,7 +338,7 @@ function renderWorkshop(): void {
   const wsRebarList = $('ws-rebar-list');
   wsRebarList.innerHTML = '';
   for (const id of REBAR_ORDER) {
-    const cfg = REBAR_CONFIGS[id];
+    const cfg = rebarText(id);
     const refineLv = progress.rebarRefines[id] ?? 0;
     const isMaxRefine = refineLv >= 5;
     const row = document.createElement('div');
@@ -262,7 +346,7 @@ function renderWorkshop(): void {
     row.innerHTML = `
       <div class="talent-info">
         <h3>${cfg.name} <span style="color:#38bdf8">+${refineLv}</span></h3>
-        <p>${cfg.special} · 精炼伤害 +${(refineLv * 0.4).toFixed(1)}</p>
+        <p>${cfg.special} · ${pick('DMG', '精炼伤害')} +${(refineLv * 0.4).toFixed(1)}</p>
       </div>
     `;
     const btnGroup = document.createElement('div');
@@ -272,7 +356,7 @@ function renderWorkshop(): void {
     const equipBtn = document.createElement('button');
     equipBtn.className = 'buy-btn';
     equipBtn.disabled = progress.selectedRebar === id;
-    equipBtn.textContent = progress.selectedRebar === id ? '已装备' : '装备';
+    equipBtn.textContent = progress.selectedRebar === id ? t('equipped') : t('equip');
     equipBtn.addEventListener('click', () => {
       progress.selectedRebar = id;
       saveProgress(progress);
@@ -282,7 +366,7 @@ function renderWorkshop(): void {
     const refineBtn = document.createElement('button');
     refineBtn.className = 'buy-btn';
     refineBtn.disabled = isMaxRefine || progress.blueprints < 1;
-    refineBtn.textContent = isMaxRefine ? '满精炼' : '📐1 精炼';
+    refineBtn.textContent = isMaxRefine ? t('maxed') : `📐1 ${t('refine')}`;
     refineBtn.addEventListener('click', () => {
       sound.unlock();
       if (isMaxRefine || progress.blueprints < 1) return;
@@ -304,10 +388,10 @@ function renderWorkshop(): void {
   const skinList = $('ws-skin-list');
   skinList.innerHTML = '';
   for (const sid of BALL_SKIN_ORDER) {
-    const skin = BALL_SKINS[sid];
+    const skinName = getLang() === 'en' ? (SKIN_EN[sid] ?? BALL_SKINS[sid].name) : BALL_SKINS[sid].name;
     const btn = document.createElement('button');
     btn.className = `speed-chip ${progress.selectedBallSkin === sid ? 'active' : ''}`;
-    btn.textContent = progress.selectedBallSkin === sid ? `✓ ${skin.name}` : skin.name;
+    btn.textContent = progress.selectedBallSkin === sid ? `✓ ${skinName}` : skinName;
     btn.addEventListener('click', () => {
       progress.selectedBallSkin = sid;
       saveProgress(progress);
@@ -324,18 +408,20 @@ function renderAchievements(): void {
   for (const a of ACHIEVEMENTS) {
     const unlocked = progress.achievements.includes(a.id);
     const claimed = progress.claimedAchievements.includes(a.id);
+    const aName = getLang() === 'en' ? (ACH_EN[a.id]?.name ?? a.name) : a.name;
+    const aDesc = getLang() === 'en' ? (ACH_EN[a.id]?.desc ?? a.desc) : a.desc;
     const row = document.createElement('div');
     row.className = 'talent-item';
     row.innerHTML = `
       <div class="talent-info">
-        <h3>${a.icon} ${a.name} ${unlocked ? '<span style="color:#4ade80">已达成</span>' : '<span style="color:#64748b">未解锁</span>'}</h3>
-        <p>${a.desc} · 奖励 🔩${a.rewardScrap}${a.rewardBp > 0 ? ` 📐${a.rewardBp}` : ''}</p>
+        <h3>${a.icon} ${aName} ${unlocked ? `<span style="color:#4ade80">${t('unlocked')}</span>` : `<span style="color:#64748b">${t('locked')}</span>`}</h3>
+        <p>${aDesc} · 🔩${a.rewardScrap}${a.rewardBp > 0 ? ` 📐${a.rewardBp}` : ''}</p>
       </div>
     `;
     const btn = document.createElement('button');
     btn.className = 'buy-btn';
     btn.disabled = !unlocked || claimed;
-    btn.textContent = claimed ? '已领取' : unlocked ? '领取奖励' : '未达成';
+    btn.textContent = claimed ? t('claimed') : unlocked ? t('claim') : t('locked');
     btn.addEventListener('click', () => {
       if (!unlocked || claimed) return;
       progress.claimedAchievements.push(a.id);
@@ -373,8 +459,10 @@ function showCardSelection(wave: number, cards: UpgradeCard[], isBossWave = fals
     if (!engine.isRunning()) return;
 
     $('card-wave-title').textContent = isBossWave
-      ? `🏆 BOSS 击破 · 第 ${wave} 波完成！`
-      : `第 ${wave} 波施工完成！`;
+      ? pick(`🏆 BOSS DEFEATED · WAVE ${wave} CLEAR!`, `🏆 BOSS 击破 · 第 ${wave} 波完成！`)
+      : pick(`WAVE ${wave} CLEARED!`, `第 ${wave} 波施工完成！`);
+    const cardModalTitle = screenCards.querySelector('.modal-title');
+    if (cardModalTitle) cardModalTitle.textContent = t('cardModalTitle');
     const container = $('card-choices');
     container.innerHTML = '';
 
@@ -403,13 +491,14 @@ function showCardSelection(wave: number, cards: UpgradeCard[], isBossWave = fals
       container.appendChild(btn);
     } else {
       for (const card of cards) {
+        const ct = cardText(card);
         const btn = document.createElement('button');
         btn.className = `upgrade-card branch-${card.branch}`;
         btn.innerHTML = `
           <div class="upgrade-icon">${card.icon}</div>
           <div class="upgrade-body">
-            <h3>${card.name} <span class="branch-tag">${card.branchLabel}</span></h3>
-            <p>${card.desc}</p>
+            <h3>${ct.name} <span class="branch-tag">${ct.branchLabel}</span></h3>
+            <p>${ct.desc}</p>
           </div>
         `;
         btn.addEventListener('click', () => {
@@ -744,10 +833,23 @@ screenPause.addEventListener('click', (e) => {
 $('btn-resume').addEventListener('click', closePauseMenu);
 $('btn-restart').addEventListener('click', startGame);
 $('btn-pause-dev').addEventListener('click', openDevMenu);
+function toggleLanguage(): void {
+  setLang(getLang() === 'en' ? 'zh' : 'en');
+  applyStaticTranslations();
+  renderTitleScreen();
+  if (!screenWorkshop.classList.contains('hidden')) renderWorkshop();
+  if (!screenAchievements.classList.contains('hidden')) renderAchievements();
+  if (!screenStats.classList.contains('hidden')) renderStatsScreen();
+  if (!screenDev.classList.contains('hidden')) renderDevMenu();
+}
+
+$('btn-lang-title').addEventListener('click', toggleLanguage);
+$('btn-pause-lang').addEventListener('click', toggleLanguage);
+
 $('btn-pause-mute').addEventListener('click', () => {
   progress.soundMuted = !progress.soundMuted;
   sound.muted = progress.soundMuted;
-  $('btn-pause-mute').textContent = progress.soundMuted ? '🔇 音效：关闭' : '🔊 音效：开启';
+  $('btn-pause-mute').textContent = progress.soundMuted ? t('soundOff') : t('soundOn');
   saveProgress(progress);
 });
 $('btn-pause-home').addEventListener('click', () => {

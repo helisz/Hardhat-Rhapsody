@@ -24,6 +24,7 @@ import {
   WAVE_AFFIXES,
 } from './config';
 import { sound } from './audio';
+import { pick } from './i18n';
 import { generateWave } from './waves';
 import type {
   AsphaltZone,
@@ -136,9 +137,9 @@ export class GameEngine {
 
   // Run stats
   private wave = 1;
-  private hp = 9999;
-  private maxHp = 9999;
-  private infiniteHp = true;
+  private hp = 5;
+  private maxHp = 5;
+  private infiniteHp = false;
   private score = 0;
   private scrapEarned = 0;
   private blueprintsEarned = 0;
@@ -2246,9 +2247,9 @@ export class GameEngine {
     const text = new Text({
       text: label,
       style: {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: "'Black Ops One', system-ui, -apple-system, sans-serif",
         fontSize: 18,
-        fontWeight: '900',
+        fontWeight: '400',
         fill: color,
         stroke: { color: '#090d16', width: 4 },
       },
@@ -2872,28 +2873,12 @@ export class GameEngine {
     const baseY = PADDLE_Y - this.smashLift;
     const inWindow = this.isBallInSmashWindow();
 
-    // Hardhat worker silhouette with animated walk bob & uppercut arms!
-    const walkBob = Math.abs(this.paddleVx) > 25 ? Math.sin(this.elapsed * 20) * 2.5 : 0;
-    const armLift = this.smashAnimTimer > 0 ? 14 : 0;
-    const workerY = baseY + 34 + walkBob;
-    // Left & right arms gripping the rebar
-    g.moveTo(this.paddleX - 18, workerY + 14)
-      .lineTo(this.paddleX - 28, baseY + 6 - armLift * 0.4)
-      .stroke({ color: 0xfdba74, width: 7, cap: 'round' });
-    g.moveTo(this.paddleX + 18, workerY + 14)
-      .lineTo(this.paddleX + 28, baseY + 6 - armLift * 0.4)
-      .stroke({ color: 0xfdba74, width: 7, cap: 'round' });
-    // Hardhat & torso
-    g.circle(this.paddleX, workerY, 18).fill({ color: 0xf59e0b }).stroke({ color: 0x0f172a, width: 2.5 });
-    g.roundRect(this.paddleX - 24, workerY - 4, 48, 8, 4).fill({ color: 0xfacc15 });
-    g.roundRect(this.paddleX - 16, workerY + 12, 32, 16, 6).fill({ color: 0x1e293b });
-
     // Smash timing glow indicator when ball is in sweet spot!
     if (inWindow && this.smashCooldown <= 0) {
       g.ellipse(this.paddleX, baseY - 12, halfW + 10, 26).fill({ color: 0xfde047, alpha: 0.18 });
     }
 
-    // Draw rebar beam using high-resolution polyline from unified getRebarProfileY()
+    // 1. Draw the steel rebar girder first (rests across the uncle's shoulders behind his head!)
     const segs = rebar.shape === 'sawtooth' || rebar.shape === 'wave' ? 32 : 20;
     const pts: { x: number; y: number }[] = [];
     for (let i = 0; i <= segs; i++) {
@@ -2932,23 +2917,19 @@ export class GameEngine {
 
     // Rebar-specific visual signatures
     if (this.rebarId === 'spring') {
-      // Spiral spring endcaps
       for (const tip of [pts[0], pts[pts.length - 1]]) {
         g.circle(tip.x, tip.y, 9).stroke({ color: 0x86efac, width: 2.5 });
       }
     } else if (this.rebarId === 'heavy') {
-      // Steel rivets along heavy beam
       for (let i = 2; i < pts.length - 1; i += 3) {
         g.circle(pts[i].x, pts[i].y, 2.5).fill({ color: 0xfef2f2 });
       }
     } else if (this.rebarId === 'electric') {
-      // Animated high-voltage coil arcs
       const pulse = Math.sin(this.elapsed * 18) * 3;
       for (let i = 2; i < pts.length - 2; i += 4) {
         g.circle(pts[i].x, pts[i].y + pulse, 5).stroke({ color: 0x93c5fd, width: 2, alpha: 0.85 });
       }
     } else if (this.rebarId === 'magnet') {
-      // Purple electromagnetic field arcs
       const fieldAlpha = this.magnetHolding ? 0.8 : 0.35;
       g.arc(this.paddleX, baseY - 12, 34, Math.PI * 1.15, Math.PI * 1.85).stroke({
         color: 0xd8b4fe,
@@ -2956,10 +2937,112 @@ export class GameEngine {
         alpha: fieldAlpha,
       });
     } else if (this.rebarId === 'standard') {
-      // Crisp horizontal I-beam end flanges
       g.rect(pts[0].x - 3, pts[0].y - 9, 6, 18).fill({ color: 0xfef3c7 });
       g.rect(pts[pts.length - 1].x - 3, pts[pts.length - 1].y - 9, 6, 18).fill({ color: 0xfef3c7 });
     }
+
+    // 2. Stout Hardhat Uncle Sprite carrying the girder across his shoulders!
+    const isMoving = Math.abs(this.paddleVx) > 22;
+    const walkCycle = isMoving ? Math.sin(this.elapsed * 18) : 0;
+    const walkBob = Math.abs(walkCycle) * 2.5;
+    const isSmashing = this.smashAnimTimer > 0;
+    const ux = this.paddleX;
+    const headY = baseY + 14 + walkBob;
+    const bodyY = headY + 26;
+
+    // Ground shadow under boots
+    g.ellipse(ux, bodyY + 27, 26, 5).fill({ color: 0x020617, alpha: 0.45 });
+
+    // Chunky brown work boots (alternating step when moving)
+    const stepL = walkCycle * 3.5;
+    const stepR = -walkCycle * 3.5;
+    g.roundRect(ux - 22, bodyY + 19 + stepL, 17, 9, 3)
+      .fill({ color: 0x92400e })
+      .stroke({ color: 0x090d16, width: 2 });
+    g.roundRect(ux + 5, bodyY + 19 + stepR, 17, 9, 3)
+      .fill({ color: 0x92400e })
+      .stroke({ color: 0x090d16, width: 2 });
+
+    // Left muscular arm (white sleeve) supporting the rebar from underneath!
+    g.moveTo(ux - 18, bodyY + 2)
+      .lineTo(ux - 31, baseY + 9)
+      .stroke({ color: 0x090d16, width: 14, cap: 'round' });
+    g.moveTo(ux - 18, bodyY + 2)
+      .lineTo(ux - 31, baseY + 9)
+      .stroke({ color: 0xe2e8f0, width: 10, cap: 'round' });
+    g.circle(ux - 31, baseY + 7, 5.5).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
+
+    // Right arm: clenched fist at side normally, or thrusting UP under the rebar on Uppercut!
+    if (isSmashing) {
+      g.moveTo(ux + 18, bodyY + 2)
+        .lineTo(ux + 31, baseY + 9)
+        .stroke({ color: 0x090d16, width: 14, cap: 'round' });
+      g.moveTo(ux + 18, bodyY + 2)
+        .lineTo(ux + 31, baseY + 9)
+        .stroke({ color: 0xe2e8f0, width: 10, cap: 'round' });
+      g.circle(ux + 31, baseY + 7, 5.5).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
+    } else {
+      g.moveTo(ux + 18, bodyY - 2)
+        .lineTo(ux + 25, bodyY + 11)
+        .stroke({ color: 0x090d16, width: 13, cap: 'round' });
+      g.moveTo(ux + 18, bodyY - 2)
+        .lineTo(ux + 25, bodyY + 11)
+        .stroke({ color: 0xe2e8f0, width: 9, cap: 'round' });
+      g.circle(ux + 25, bodyY + 13, 6).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
+    }
+
+    // White T-shirt chest + stout work overalls with brass buttons!
+    g.roundRect(ux - 19, bodyY - 6, 38, 27, 4)
+      .fill({ color: 0xe2e8f0 })
+      .stroke({ color: 0x090d16, width: 2.2 });
+    // Overalls body & straps
+    g.roundRect(ux - 19, bodyY + 2, 38, 19, 3)
+      .fill({ color: 0x4f46e5 })
+      .stroke({ color: 0x090d16, width: 2.2 });
+    g.rect(ux - 15, bodyY - 5, 7, 10).fill({ color: 0x4f46e5 }).stroke({ color: 0x090d16, width: 1.5 });
+    g.rect(ux + 8, bodyY - 5, 7, 10).fill({ color: 0x4f46e5 }).stroke({ color: 0x090d16, width: 1.5 });
+    // Front overalls pocket & bright yellow brass buttons
+    g.rect(ux - 10, bodyY + 7, 20, 9).fill({ color: 0x4338ca }).stroke({ color: 0x090d16, width: 1.5 });
+    g.circle(ux - 11.5, bodyY + 4, 2.8).fill({ color: 0xfacc15 }).stroke({ color: 0x090d16, width: 1 });
+    g.circle(ux + 11.5, bodyY + 4, 2.8).fill({ color: 0xfacc15 }).stroke({ color: 0x090d16, width: 1 });
+
+    // Ears
+    g.circle(ux - 19, headY + 2, 5).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 2 });
+    g.circle(ux + 19, headY + 2, 5).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 2 });
+
+    // Wide stout uncle face
+    g.ellipse(ux, headY + 2, 19, 15)
+      .fill({ color: 0xf5b887 })
+      .stroke({ color: 0x090d16, width: 2.4 });
+
+    // Fierce thick eyebrows & dark eyes
+    g.ellipse(ux - 7.5, headY + 1, 4.2, 3.2).fill({ color: 0x0f172a });
+    g.ellipse(ux + 7.5, headY + 1, 4.2, 3.2).fill({ color: 0x0f172a });
+    g.circle(ux - 6.5, headY, 1.1).fill({ color: 0xffffff });
+    g.circle(ux + 8.5, headY, 1.1).fill({ color: 0xffffff });
+    g.moveTo(ux - 13, headY - 4).lineTo(ux - 3, headY - 2).stroke({ color: 0x1e293b, width: 3.2, cap: 'round' });
+    g.moveTo(ux + 13, headY - 4).lineTo(ux + 3, headY - 2).stroke({ color: 0x1e293b, width: 3.2, cap: 'round' });
+
+    // Uncle mustache & gritty stern mouth (shouting open mouth on Uppercut!)
+    if (isSmashing) {
+      g.ellipse(ux, headY + 9, 6.5, 4).fill({ color: 0x7f1d1d }).stroke({ color: 0x090d16, width: 1.8 });
+    } else {
+      g.moveTo(ux - 11, headY + 8)
+        .quadraticCurveTo(ux, headY + 5, ux + 11, headY + 8)
+        .stroke({ color: 0x3f2314, width: 3.2, cap: 'round' });
+    }
+
+    // Yellow Safety Hardhat on top of his head!
+    g.arc(ux, headY - 6, 19, Math.PI, 0)
+      .closePath()
+      .fill({ color: 0xfacc15 })
+      .stroke({ color: 0x090d16, width: 2.4 });
+    // Center hardhat ridge
+    g.rect(ux - 4, headY - 25, 8, 12).fill({ color: 0xfef08a }).stroke({ color: 0x090d16, width: 1.5 });
+    // Hardhat visor brim
+    g.roundRect(ux - 23, headY - 9, 46, 5.5, 2)
+      .fill({ color: 0xeab308 })
+      .stroke({ color: 0x090d16, width: 2 });
 
     // Aiming indicator when holding ball on paddle
     if (!this.ballLaunched) {
