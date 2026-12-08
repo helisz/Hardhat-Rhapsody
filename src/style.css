@@ -265,7 +265,10 @@ body {
 
 .icon-btn {
   pointer-events: auto;
-  min-width: calc(34 * var(--u));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(36 * var(--u));
   height: calc(38 * var(--u));
   padding: 0 calc(6 * var(--u));
   border-radius: 2px;
@@ -278,6 +281,15 @@ body {
   font-weight: 900;
   cursor: pointer;
   box-shadow: inset 0 1px 0 var(--steel-hi);
+}
+
+.icon-btn .ui-canvas-icon {
+  margin-right: 0;
+  vertical-align: middle;
+}
+
+.lang-pill-btn .ui-canvas-icon {
+  margin-right: calc(5 * var(--u));
 }
 
 .icon-btn:active {

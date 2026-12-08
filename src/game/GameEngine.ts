@@ -3284,11 +3284,14 @@ export class GameEngine {
       }
     } else if (this.rebarId === 'magnet') {
       const fieldAlpha = this.magnetHolding ? 0.8 : 0.35;
-      g.arc(this.paddleX, baseY - 12, 34, Math.PI * 1.15, Math.PI * 1.85).stroke({
-        color: 0xd8b4fe,
-        width: this.magnetHolding ? 3.5 : 2,
-        alpha: fieldAlpha,
-      });
+      const a0 = Math.PI * 1.15;
+      g.moveTo(this.paddleX + Math.cos(a0) * 34, baseY - 12 + Math.sin(a0) * 34)
+        .arc(this.paddleX, baseY - 12, 34, a0, Math.PI * 1.85)
+        .stroke({
+          color: 0xd8b4fe,
+          width: this.magnetHolding ? 3.5 : 2,
+          alpha: fieldAlpha,
+        });
     } else if (this.rebarId === 'standard') {
       g.rect(pts[0].x - 3, pts[0].y - 9, 6, 18).fill({ color: 0xfef3c7 });
       g.rect(pts[pts.length - 1].x - 3, pts[pts.length - 1].y - 9, 6, 18).fill({ color: 0xfef3c7 });
@@ -3394,7 +3397,11 @@ export class GameEngine {
     }
 
     // Side-profile Yellow Safety Hardhat with forward-pointing visor brim!
-    g.arc(ux + dir * 1, headY - 5, 16, Math.PI, 0)
+    // Explicit moveTo before arc prevents PixiJS v8 from connecting a stray line to (0,0)!
+    const hatCx = ux + dir * 1;
+    const hatCy = headY - 5;
+    g.moveTo(hatCx - 16, hatCy)
+      .arc(hatCx, hatCy, 16, Math.PI, 0)
       .closePath()
       .fill({ color: 0xfacc15 })
       .stroke({ color: 0x090d16, width: 2.4 });
@@ -3406,11 +3413,14 @@ export class GameEngine {
 
     // Glowing cyan Energy Shield dome when Workshop Shield > 0!
     if (this.shield > 0) {
-      g.arc(ux, headY + 12, 34, Math.PI * 1.1, Math.PI * 1.9).stroke({
-        color: 0x38bdf8,
-        width: 3,
-        alpha: 0.65 + Math.sin(this.elapsed * 8) * 0.2,
-      });
+      const s0 = Math.PI * 1.1;
+      g.moveTo(ux + Math.cos(s0) * 34, headY + 12 + Math.sin(s0) * 34)
+        .arc(ux, headY + 12, 34, s0, Math.PI * 1.9)
+        .stroke({
+          color: 0x38bdf8,
+          width: 3,
+          alpha: 0.65 + Math.sin(this.elapsed * 8) * 0.2,
+        });
     }
 
     // Aiming indicator when holding ball on paddle
