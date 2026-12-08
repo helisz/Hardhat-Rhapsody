@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>工地狂想曲：百炼钢筋</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="game-shell">
+        <!-- Achievement Unlock Toast -->
+        <div id="ach-toast" class="ach-toast hidden">🏆 成就解锁</div>
+
+        <!-- Stage / Boss Cinematic Overlays -->
+        <div id="fx-red-vignette" class="fx-red-vignette hidden"></div>
+        <div id="fx-white-flash" class="fx-white-flash hidden"></div>
+        <div id="fx-stage-banner" class="fx-stage-banner hidden">STAGE 1 CLEARED!</div>
+
+        <!-- Top HUD Bar -->
+        <header id="hud-top" class="hud-top hidden">
+          <div class="hud-row">
+            <div class="hud-pill hp-pill">
+              <span class="label">HP</span>
+              <span id="hud-hp" class="value">∞</span>
+            </div>
+            <div class="hud-pill wave-pill">
+              <span id="hud-wave" class="value">WAVE 1</span>
+              <span id="hud-formation" class="sub-label">热身拆迁墙</span>
+            </div>
+            <div class="hud-pill score-pill">
+              <span id="hud-score" class="value">0</span>
+              <span id="hud-scrap" class="sub-label">🔩 0</span>
+            </div>
+            <button id="btn-speed" class="icon-btn speed-btn" aria-label="游戏速度">1x</button>
+            <button id="btn-dev" class="icon-btn dev-btn" aria-label="开发者模式">DEV</button>
+            <button id="btn-pause" class="icon-btn" aria-label="暂停菜单">☰</button>
+          </div>
+
+          <div class="hud-subrow">
+            <div id="hud-affix" class="affix-badge">标准施工</div>
+            <button id="btn-deck" class="deck-pill">🃏 卡组 (0)</button>
+            <div id="hud-combo" class="combo-badge hidden">COMBO x0</div>
+          </div>
+
+          <div id="deck-drawer" class="deck-drawer hidden">
+            <div id="deck-resonances" class="deck-res-row"></div>
+            <div id="deck-cards" class="deck-card-row"></div>
+          </div>
+
+          <!-- Boss HP Bar -->
+          <div id="boss-bar" class="boss-bar hidden">
+            <div class="boss-bar-header">
+              <span id="boss-name">巨型盾构机</span>
+              <span id="boss-hint" class="boss-hint">侧甩击碎左右钻头破盾！</span>
+            </div>
+            <div class="boss-hp-track">
+              <div id="boss-hp-fill" class="boss-hp-fill"></div>
+            </div>
+          </div>
+        </header>
+
+        <!-- PixiJS Stage Container -->
+        <main id="stage-wrap" class="stage-wrap">
+          <div id="pixi-root" class="pixi-root"></div>
+          <div id="touch-hint" class="touch-hint hidden">
+            👆 滑动屏幕控钢筋 · 上滑或点右下键【上挑重击】
+          </div>
+        </main>
+
+        <!-- Mobile Thumb Control Deck (2 Skills Only) -->
+        <footer id="mobile-controls" class="mobile-controls hidden">
+          <button id="btn-skill" class="ctrl-btn skill-btn" disabled>
+            <div id="skill-btn-title" class="btn-title">⚡ 震地波</div>
+            <div id="skill-energy-text" class="btn-sub">25%</div>
+            <div id="skill-energy-bar" class="btn-fill"></div>
+          </button>
+
+          <button id="btn-smash" class="ctrl-btn smash-btn">
+            <div class="btn-title">💪 上挑重击</div>
+            <div id="smash-status-text" class="btn-sub">点击 / 按住</div>
+          </button>
+        </footer>
+
+        <!-- Title / Home Overlay -->
+        <section id="screen-title" class="overlay-screen">
+          <div class="hazard-banner">⚠️ 施工重地 · 闲人免进 ⚠️</div>
+          <h1 class="game-title">
+            <span class="title-main">工地狂想曲</span>
+            <span class="title-sub">百炼钢筋</span>
+          </h1>
+          <p class="game-tagline">弧线U型钢筋控球 · 上挑重击穿甲 · 爆破雷电清屏</p>
+
+          <div class="meta-bar">
+            <div class="meta-chip">🔩 废铁 <strong id="meta-scrap">0</strong></div>
+            <div class="meta-chip">📐 图纸 <strong id="meta-bp">0</strong></div>
+            <div class="meta-chip">🏆 最高波次 <strong id="meta-best-wave">1</strong></div>
+          </div>
+
+          <div class="rebar-selector-card">
+            <div class="section-label">出战钢筋形态（点击切换）</div>
+            <div id="title-rebar-list" class="rebar-grid"></div>
+            <div id="title-rebar-desc" class="rebar-desc"></div>
+          </div>
+
+          <div class="action-stack">
+            <button id="btn-start" class="primary-btn">🔨 扛起钢筋 · 开始施工</button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
+              <button id="btn-workshop" class="secondary-btn" style="font-size: 13px; padding: 12px 6px">🏗️ 工坊</button>
+              <button id="btn-achievements" class="secondary-btn" style="font-size: 13px; padding: 12px 6px">🏆 成就</button>
+              <button id="btn-stats" class="secondary-btn" style="font-size: 13px; padding: 12px 6px">📊 战报</button>
+            </div>
+          </div>
+
+          <div class="controls-guide">
+            📱 手机操作：手指左右滑动控制钢筋，上滑或点【上挑重击】打出暴击！<br />
+            💻 电脑操作：鼠标移动控钢筋，左键上挑重击，右键震地波，空格 / Esc 调出主菜单
+          </div>
+        </section>
+
+        <!-- Workshop Modal -->
+        <section id="screen-workshop" class="overlay-screen hidden">
+          <div class="modal-header">
+            <h2>🏗️ 工地工坊</h2>
+            <div style="display: flex; gap: 6px">
+              <div class="meta-chip">🔩 <strong id="ws-scrap">0</strong></div>
+              <div class="meta-chip">📐 <strong id="ws-bp">0</strong></div>
+            </div>
+          </div>
+          <div class="scroll-body">
+            <div class="section-label">基建天赋（永久生效）</div>
+            <div id="talent-list" class="talent-list"></div>
+
+            <div class="section-label" style="margin-top: 16px">钢筋锻造与图纸精炼</div>
+            <div id="ws-rebar-list" class="talent-list"></div>
+
+            <div class="section-label" style="margin-top: 16px">破拆球特效皮肤</div>
+            <div id="ws-skin-list" class="speed-grid" style="grid-template-columns: repeat(2, 1fr)"></div>
+          </div>
+          <button id="btn-workshop-back" class="primary-btn">返回工地入口</button>
+        </section>
+
+        <!-- Achievements Modal -->
+        <section id="screen-achievements" class="overlay-screen hidden">
+          <div class="modal-header">
+            <h2>🏆 工地成就墙</h2>
+            <button id="btn-ach-back" class="buy-btn">返回</button>
+          </div>
+          <div class="scroll-body">
+            <div id="ach-list" class="talent-list"></div>
+          </div>
+        </section>
+
+        <!-- Stats & Run History Modal -->
+        <section id="screen-stats" class="overlay-screen hidden">
+          <div class="modal-header">
+            <h2>📊 工地战报 &amp; TOP 5</h2>
+            <button id="btn-stats-back" class="buy-btn">返回</button>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span>累计拆砖</span>
+              <strong id="stat-bricks">0</strong>
+            </div>
+            <div class="summary-item">
+              <span>击破 Boss</span>
+              <strong id="stat-bosses">0</strong>
+            </div>
+          </div>
+          <div class="section-label">历史最佳施工记录</div>
+          <div class="scroll-body">
+            <div id="history-list" class="talent-list"></div>
+          </div>
+        </section>
+
+        <!-- 3-Choose-1 Roguelike Upgrade Modal (Frosted Glass) -->
+        <section id="screen-cards" class="overlay-screen modal-backdrop hidden">
+          <div class="modal-card" style="max-width: 380px">
+            <div class="wave-clear-badge" id="card-wave-title">第 1 波施工完成！</div>
+            <h2 class="modal-title">战间锻造 · 三选一强化</h2>
+            <div id="card-choices" class="card-choices"></div>
+          </div>
+        </section>
+
+        <!-- Game Over Modal (Frosted Glass) -->
+        <section id="screen-gameover" class="overlay-screen modal-backdrop hidden">
+          <div class="modal-card">
+            <div class="hazard-banner danger">🚨 防线失守 · 施工中止 🚨</div>
+            <h2 class="modal-title">本局结算</h2>
+            <div class="summary-grid">
+              <div class="summary-item">
+                <span>抵达波次</span>
+                <strong id="go-wave">1</strong>
+              </div>
+              <div class="summary-item">
+                <span>总得分</span>
+                <strong id="go-score">0</strong>
+              </div>
+              <div class="summary-item">
+                <span>回收废铁</span>
+                <strong id="go-scrap">+0</strong>
+              </div>
+              <div class="summary-item">
+                <span>获得图纸</span>
+                <strong id="go-bp">+0</strong>
+              </div>
+            </div>
+            <div class="action-stack">
+              <button id="btn-retry" class="primary-btn">🔨 再来一局</button>
+              <button id="btn-go-home" class="secondary-btn">🏗️ 返回工坊强化</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Basic Pause Menu Modal (Floating Frosted Glass) -->
+        <section id="screen-pause" class="overlay-screen modal-backdrop hidden">
+          <div class="modal-card">
+            <div class="hazard-banner">⏸️ 施工暂停 · 基本菜单 ⏸️</div>
+            <h2 class="modal-title">游戏菜单</h2>
+
+            <div class="rebar-selector-card">
+              <div class="section-label">游戏速度（实时生效）</div>
+              <div id="pause-speed-row" class="speed-grid"></div>
+            </div>
+
+            <div class="action-stack" style="margin-top: 8px">
+              <button id="btn-resume" class="primary-btn">▶ 继续施工</button>
+              <button id="btn-restart" class="secondary-btn">🔄 重开本局</button>
+              <button id="btn-pause-mute" class="secondary-btn">🔊 音效：开启</button>
+              <button id="btn-pause-dev" class="secondary-btn">🛠️ 开发者模式菜单</button>
+              <button id="btn-pause-home" class="secondary-btn">🏠 返回主界面</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Developer Mode Menu Modal -->
+        <section id="screen-dev" class="overlay-screen hidden">
+          <div class="modal-header">
+            <h2>🛠️ 开发者模式</h2>
+            <button id="btn-dev-close" class="buy-btn">完成并返回</button>
+          </div>
+          <div class="scroll-body dev-body">
+            <div class="dev-section">
+              <div class="section-label">核心开关 &amp; 游戏速度</div>
+              <div class="dev-row">
+                <button id="dev-toggle-god" class="dev-chip active">🛡️ 无敌(无限HP): 开</button>
+                <button id="dev-toggle-bottom" class="dev-chip">🧱 触底: Game Over</button>
+                <button id="dev-fill-energy" class="dev-chip">⚡ 满战技能量</button>
+                <button id="dev-spawn-capsule" class="dev-chip">💊 掉落胶囊</button>
+                <button id="dev-clear-wave" class="dev-chip">🧹 一键清波</button>
+              </div>
+              <div id="dev-speed-row" class="speed-grid" style="margin-top: 8px"></div>
+              <div class="section-label" style="margin-top: 10px">砖块血量倍率（实时缩放）</div>
+              <div id="dev-hp-mult-row" class="speed-grid" style="grid-template-columns: repeat(4, 1fr)"></div>
+            </div>
+
+            <div class="dev-section">
+              <div class="section-label">快捷跳波 / Boss 调试 / 资源</div>
+              <div class="dev-row">
+                <button id="dev-wave-next" class="dev-chip">⏭️ 下一波</button>
+                <button id="dev-boss-5" class="dev-chip">🤖 第5波·盾构机</button>
+                <button id="dev-boss-10" class="dev-chip">🏗️ 第10波·塔吊</button>
+                <button id="dev-boss-15" class="dev-chip">🔨 第15波·打桩机</button>
+                <button id="dev-add-res" class="dev-chip">🔩 +500废铁 / +5图纸</button>
+              </div>
+            </div>
+
+            <div class="dev-section">
+              <div class="section-label">破拆球特效皮肤</div>
+              <div id="dev-skin-list" class="speed-grid" style="grid-template-columns: repeat(4, 1fr)"></div>
+            </div>
+
+            <div class="dev-section">
+              <div class="section-label">实时切换环境词缀</div>
+              <div id="dev-affix-list" class="dev-row"></div>
+            </div>
+
+            <div class="dev-section">
+              <div class="section-label">自由切换钢筋形态</div>
+              <div id="dev-rebar-list" class="rebar-grid"></div>
+            </div>
+
+            <div class="dev-section">
+              <div class="modal-header" style="margin-bottom: 6px">
+                <div class="section-label" style="margin-bottom: 0">自由叠加强化卡牌（点击 +1）</div>
+                <button id="dev-reset-cards" class="dev-chip danger">清空卡组</button>
+              </div>
+              <div id="dev-card-list" class="dev-card-grid"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

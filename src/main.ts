@@ -1,0 +1,896 @@
+import './style.css';
+import {
+  ACHIEVEMENTS,
+  BALL_SKIN_ORDER,
+  BALL_SKINS,
+  LOGICAL_WIDTH,
+  REBAR_CONFIGS,
+  REBAR_ORDER,
+  UPGRADE_CARDS,
+  WAVE_AFFIXES,
+  WORKSHOP_TALENTS,
+} from './game/config';
+import { sound } from './game/audio';
+import { loadProgress, saveProgress } from './game/storage';
+import { GameEngine } from './game/GameEngine';
+import type { HudSnapshot, MetaProgress, RebarId, UpgradeCard, WaveAffixId } from './game/types';
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+};
+
+let progress: MetaProgress = loadProgress();
+sound.muted = progress.soundMuted;
+
+const hudTop = $<HTMLElement>('hud-top');
+const mobileControls = $<HTMLElement>('mobile-controls');
+const touchHint = $<HTMLElement>('touch-hint');
+const screenTitle = $<HTMLElement>('screen-title');
+const screenWorkshop = $<HTMLElement>('screen-workshop');
+const screenCards = $<HTMLElement>('screen-cards');
+const screenGameOver = $<HTMLElement>('screen-gameover');
+const screenPause = $<HTMLElement>('screen-pause');
+const screenDev = $<HTMLElement>('screen-dev');
+const screenAchievements = $<HTMLElement>('screen-achievements');
+const screenStats = $<HTMLElement>('screen-stats');
+const achToast = $<HTMLElement>('ach-toast');
+const fxRedVignette = $<HTMLElement>('fx-red-vignette');
+const fxWhiteFlash = $<HTMLElement>('fx-white-flash');
+const fxStageBanner = $<HTMLElement>('fx-stage-banner');
+const stageWrap = $<HTMLElement>('stage-wrap');
+const pixiRoot = $<HTMLElement>('pixi-root');
+
+const btnSpeed = $<HTMLButtonElement>('btn-speed');
+const btnDev = $<HTMLButtonElement>('btn-dev');
+const btnPause = $<HTMLButtonElement>('btn-pause');
+const btnSkill = $<HTMLButtonElement>('btn-skill');
+const btnSmash = $<HTMLButtonElement>('btn-smash');
+
+const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 3];
+let lastHudWave = 1;
+
+const engine = new GameEngine(
+  {
+    onHudUpdate: updateHud,
+    onWaveClear: showCardSelection,
+    onGameOver: showGameOver,
+    onAchievementUnlock: unlockAchievement,
+    onBossIntro: playBossRedWarning,
+    onBossDefeated: playBossWhiteFlash,
+  },
+  progress
+);
+
+function playBossRedWarning(): void {
+  fxRedVignette.classList.add('hidden');
+  void fxRedVignette.offsetWidth; // restart CSS 3-flash animation
+  fxRedVignette.classList.remove('hidden');
+  window.setTimeout(() => fxRedVignette.classList.add('hidden'), 2050);
+}
+
+function playBossWhiteFlash(): void {
+  fxWhiteFlash.classList.add('hidden');
+  void fxWhiteFlash.offsetWidth;
+  fxWhiteFlash.classList.remove('hidden');
+  window.setTimeout(() => fxWhiteFlash.classList.add('hidden'), 600);
+}
+
+let toastTimer: number | null = null;
+function unlockAchievement(id: string): void {
+  if (progress.achievements.includes(id)) return;
+  const def = ACHIEVEMENTS.find((a) => a.id === id);
+  if (!def) return;
+  progress.achievements.push(id);
+  saveProgress(progress);
+  sound.cardPick();
+  achToast.textContent = `${def.icon} 成就解锁：${def.name}`;
+  achToast.classList.remove('hidden');
+  if (toastTimer) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => achToast.classList.add('hidden'), 2800);
+}
+
+function updateHud(hud: HudSnapshot): void {
+  lastHudWave = hud.wave;
+  $('hud-hp').textContent = hud.maxHp >= 9999 ? '∞' : `${hud.hp}/${hud.maxHp}`;
+  $('hud-wave').textContent = `WAVE ${hud.wave}`;
+  $('hud-formation').textContent = hud.formationName;
+  $('hud-score').textContent = hud.score.toLocaleString();
+  $('hud-scrap').textContent = `🔩 ${hud.scrapEarned}`;
+
+  const affixEl = $('hud-affix');
+  affixEl.textContent = hud.affix.id === 'none' ? '标准施工' : `词缀 · ${hud.affix.name}`;
+  affixEl.style.borderColor = hud.affix.color;
+  affixEl.style.color = hud.affix.color;
+
+  const comboEl = $('hud-combo');
+  if (hud.combo >= 2) {
+    comboEl.classList.remove('hidden');
+    comboEl.textContent = `COMBO x${hud.combo}`;
+  } else {
+    comboEl.classList.add('hidden');
+  }
+
+  // Deck & Resonance HUD
+  const totalCards = hud.activeCards.reduce((sum, c) => sum + c.count, 0);
+  const activeResCount = hud.resonances.filter((r) => r.active).length;
+  $('btn-deck').textContent = activeResCount > 0 ? `🃏 卡组(${totalCards}) ✨${activeResCount}` : `🃏 卡组(${totalCards})`;
+
+  const deckRes = $('deck-resonances');
+  deckRes.innerHTML = hud.resonances
+    .map((r) => `<span class="res-badge ${r.active ? 'active' : ''}">${r.label} ${r.count}/3</span>`)
+    .join('');
+
+  const deckCards = $('deck-cards');
+  deckCards.innerHTML =
+    hud.activeCards.length === 0
+      ? '<span class="mini-card-tag">尚未装备强化卡</span>'
+      : hud.activeCards.map((c) => `<span class="mini-card-tag">${c.name} ×${c.count}</span>`).join('');
+
+  // Boss Bar
+  const bossBar = $('boss-bar');
+  if (hud.boss) {
+    bossBar.classList.remove('hidden');
+    $('boss-name').textContent = `${hud.boss.name} (P${hud.boss.phase})`;
+    $('boss-hint').textContent = hud.boss.hint;
+    const pct = Math.max(0, Math.min(100, (hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100));
+    $('boss-hp-fill').style.width = `${pct}%`;
+  } else {
+    bossBar.classList.add('hidden');
+  }
+
+  // Skill button (dynamic per rebar!)
+  const activeRebarCfg = REBAR_CONFIGS[hud.rebarId];
+  $('skill-btn-title').textContent = activeRebarCfg.skillName;
+  $('skill-energy-text').textContent = hud.skillEnergy >= 100 ? '点击释放!' : `${hud.skillEnergy}%`;
+  $('skill-energy-bar').style.width = `${hud.skillEnergy}%`;
+  btnSkill.disabled = hud.skillEnergy < 100;
+  btnSkill.classList.toggle('ready', hud.skillEnergy >= 100);
+
+  // Smash button timing glow
+  btnSmash.classList.toggle('sweet-spot', hud.smashReadyInWindow);
+  btnSmash.classList.toggle('cooling', hud.smashCooldownRatio > 0.05);
+  $('smash-status-text').textContent = hud.smashReadyInWindow
+    ? '⚡ 绝佳时机！'
+    : hud.smashCooldownRatio > 0.05
+      ? '冷却中...'
+      : hud.rebarId === 'magnet'
+        ? '按住吸附 / 点按上挑'
+        : '点按 / 上滑触发';
+}
+
+function getRebarIconSvg(id: RebarId): string {
+  switch (id) {
+    case 'standard':
+      // Flat horizontal I-beam
+      return `<svg class="rebar-svg" viewBox="0 0 48 22"><rect x="6" y="8" width="36" height="6" rx="2" fill="#f59e0b"/><rect x="4" y="5" width="4" height="12" rx="1" fill="#fef3c7"/><rect x="40" y="5" width="4" height="12" rx="1" fill="#fef3c7"/></svg>`;
+    case 'deep_u':
+      // Deep concave U-groove
+      return `<svg class="rebar-svg" viewBox="0 0 48 22"><path d="M5 4 Q24 22 43 4" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/><path d="M14 11 Q24 17 34 11" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/></svg>`;
+    case 'spring':
+      // Inverted arc (convex dome) with spring tips
+      return `<svg class="rebar-svg" viewBox="0 0 48 22"><path d="M6 17 Q24 1 42 17" fill="none" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/><circle cx="6" cy="17" r="3.5" fill="none" stroke="#86efac" stroke-width="2"/><circle cx="42" cy="17" r="3.5" fill="none" stroke="#86efac" stroke-width="2"/></svg>`;
+    case 'heavy':
+      // Extra-long wide riveted heavy beam
+      return `<svg class="rebar-svg" viewBox="0 0 48 22"><rect x="1" y="6" width="46" height="10" rx="2.5" fill="#ef4444"/><circle cx="8" cy="11" r="1.6" fill="#fee2e2"/><circle cx="19" cy="11" r="1.6" fill="#fee2e2"/><circle cx="29" cy="11" r="1.6" fill="#fee2e2"/><circle cx="40" cy="11" r="1.6" fill="#fee2e2"/></svg>`;
+    case 'electric':
+      // Wavy sinusoidal electric rebar
+      return `<svg class="rebar-svg" viewBox="0 0 48 22"><path d="M3 11 Q8 4 13 11 T23 11 T33 11 T45 11" fill="none" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"/><path d="M3 11 Q8 4 13 11 T23 11 T33 11 T45 11" fill="none" stroke="#fef08a" stroke-width="1.3" stroke-dasharray="3 3"/></svg>`;
+    case 'magnet':
+      // Sawtooth jagged magnetic bar
+      return `<svg class="rebar-svg" viewBox="0 0 48 22"><path d="M3 16 L9 6 L15 16 L21 6 L27 16 L33 6 L39 16 L45 6" fill="none" stroke="#c084fc" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+}
+
+function renderTitleScreen(): void {
+  $('meta-scrap').textContent = String(progress.scrap);
+  $('meta-bp').textContent = String(progress.blueprints);
+  $('meta-best-wave').textContent = String(progress.bestWave);
+  $('btn-pause-mute').textContent = progress.soundMuted ? '🔇 音效：关闭' : '🔊 音效：开启';
+
+  const list = $('title-rebar-list');
+  list.innerHTML = '';
+  for (const id of REBAR_ORDER) {
+    const cfg = REBAR_CONFIGS[id];
+    const unlocked = progress.unlockedRebars.includes(id);
+    const btn = document.createElement('button');
+    btn.className = `rebar-chip ${progress.selectedRebar === id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
+    btn.innerHTML = `${getRebarIconSvg(id)}<div>${cfg.name}</div><span>${unlocked ? cfg.tag : `🔒 ${cfg.unlockCost}废铁`}</span>`;
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      if (!unlocked) {
+        openWorkshop();
+        return;
+      }
+      progress.selectedRebar = id;
+      saveProgress(progress);
+      renderTitleScreen();
+    });
+    list.appendChild(btn);
+  }
+
+  const active = REBAR_CONFIGS[progress.selectedRebar];
+  $('title-rebar-desc').innerHTML =
+    `<strong>${active.name}</strong> · ${active.special}<br/>战技【${active.skillName}】：${active.skillDesc}`;
+}
+
+function renderWorkshop(): void {
+  $('ws-scrap').textContent = String(progress.scrap);
+  $('ws-bp').textContent = String(progress.blueprints);
+
+  const talentList = $('talent-list');
+  talentList.innerHTML = '';
+  for (const t of WORKSHOP_TALENTS) {
+    const lv = progress.talents[t.id] ?? 0;
+    const isMax = lv >= t.maxLevel;
+    const cost = t.baseCost + lv * t.costStep;
+    const row = document.createElement('div');
+    row.className = 'talent-item';
+    row.innerHTML = `
+      <div class="talent-info">
+        <h3>${t.name} <span style="color:#fbbf24">Lv.${lv}/${t.maxLevel}</span></h3>
+        <p>${t.desc}</p>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.className = 'buy-btn';
+    btn.disabled = isMax || progress.scrap < cost;
+    btn.textContent = isMax ? '已满级' : `🔩 ${cost}`;
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      if (isMax || progress.scrap < cost) return;
+      progress.scrap -= cost;
+      progress.talents[t.id] = lv + 1;
+      saveProgress(progress);
+      sound.cardPick();
+      engine.setProgress(progress);
+      renderWorkshop();
+    });
+    row.appendChild(btn);
+    talentList.appendChild(row);
+  }
+
+  const wsRebarList = $('ws-rebar-list');
+  wsRebarList.innerHTML = '';
+  for (const id of REBAR_ORDER) {
+    const cfg = REBAR_CONFIGS[id];
+    const refineLv = progress.rebarRefines[id] ?? 0;
+    const isMaxRefine = refineLv >= 5;
+    const row = document.createElement('div');
+    row.className = 'talent-item';
+    row.innerHTML = `
+      <div class="talent-info">
+        <h3>${cfg.name} <span style="color:#38bdf8">+${refineLv}</span></h3>
+        <p>${cfg.special} · 精炼伤害 +${(refineLv * 0.4).toFixed(1)}</p>
+      </div>
+    `;
+    const btnGroup = document.createElement('div');
+    btnGroup.style.display = 'flex';
+    btnGroup.style.gap = '6px';
+
+    const equipBtn = document.createElement('button');
+    equipBtn.className = 'buy-btn';
+    equipBtn.disabled = progress.selectedRebar === id;
+    equipBtn.textContent = progress.selectedRebar === id ? '已装备' : '装备';
+    equipBtn.addEventListener('click', () => {
+      progress.selectedRebar = id;
+      saveProgress(progress);
+      renderWorkshop();
+    });
+
+    const refineBtn = document.createElement('button');
+    refineBtn.className = 'buy-btn';
+    refineBtn.disabled = isMaxRefine || progress.blueprints < 1;
+    refineBtn.textContent = isMaxRefine ? '满精炼' : '📐1 精炼';
+    refineBtn.addEventListener('click', () => {
+      sound.unlock();
+      if (isMaxRefine || progress.blueprints < 1) return;
+      progress.blueprints -= 1;
+      progress.rebarRefines[id] = refineLv + 1;
+      saveProgress(progress);
+      sound.cardPick();
+      engine.setProgress(progress);
+      renderWorkshop();
+    });
+
+    btnGroup.appendChild(equipBtn);
+    btnGroup.appendChild(refineBtn);
+    row.appendChild(btnGroup);
+    wsRebarList.appendChild(row);
+  }
+
+  // Ball Skin selector in Workshop
+  const skinList = $('ws-skin-list');
+  skinList.innerHTML = '';
+  for (const sid of BALL_SKIN_ORDER) {
+    const skin = BALL_SKINS[sid];
+    const btn = document.createElement('button');
+    btn.className = `speed-chip ${progress.selectedBallSkin === sid ? 'active' : ''}`;
+    btn.textContent = progress.selectedBallSkin === sid ? `✓ ${skin.name}` : skin.name;
+    btn.addEventListener('click', () => {
+      progress.selectedBallSkin = sid;
+      saveProgress(progress);
+      engine.setProgress(progress);
+      renderWorkshop();
+    });
+    skinList.appendChild(btn);
+  }
+}
+
+function renderAchievements(): void {
+  const list = $('ach-list');
+  list.innerHTML = '';
+  for (const a of ACHIEVEMENTS) {
+    const unlocked = progress.achievements.includes(a.id);
+    const claimed = progress.claimedAchievements.includes(a.id);
+    const row = document.createElement('div');
+    row.className = 'talent-item';
+    row.innerHTML = `
+      <div class="talent-info">
+        <h3>${a.icon} ${a.name} ${unlocked ? '<span style="color:#4ade80">已达成</span>' : '<span style="color:#64748b">未解锁</span>'}</h3>
+        <p>${a.desc} · 奖励 🔩${a.rewardScrap}${a.rewardBp > 0 ? ` 📐${a.rewardBp}` : ''}</p>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.className = 'buy-btn';
+    btn.disabled = !unlocked || claimed;
+    btn.textContent = claimed ? '已领取' : unlocked ? '领取奖励' : '未达成';
+    btn.addEventListener('click', () => {
+      if (!unlocked || claimed) return;
+      progress.claimedAchievements.push(a.id);
+      progress.scrap += a.rewardScrap;
+      progress.blueprints += a.rewardBp;
+      saveProgress(progress);
+      engine.setProgress(progress);
+      sound.cardPick();
+      renderAchievements();
+    });
+    row.appendChild(btn);
+    list.appendChild(row);
+  }
+}
+
+function openWorkshop(): void {
+  screenTitle.classList.add('hidden');
+  screenGameOver.classList.add('hidden');
+  screenWorkshop.classList.remove('hidden');
+  renderWorkshop();
+}
+
+function showCardSelection(wave: number, cards: UpgradeCard[], isBossWave = false): void {
+  // 1. Show big STAGE X CLEARED! (1s) or golden BOSS DEFEATED! (1.3s) banner first
+  fxStageBanner.classList.add('hidden');
+  fxStageBanner.classList.toggle('boss-gold', isBossWave);
+  fxStageBanner.textContent = isBossWave ? 'BOSS DEFEATED!' : `STAGE ${wave} CLEARED!`;
+  void fxStageBanner.offsetWidth;
+  fxStageBanner.classList.remove('hidden');
+
+  const bannerDuration = isBossWave ? 1300 : 1000;
+
+  window.setTimeout(() => {
+    fxStageBanner.classList.add('hidden');
+    if (!engine.isRunning()) return;
+
+    $('card-wave-title').textContent = isBossWave
+      ? `🏆 BOSS 击破 · 第 ${wave} 波完成！`
+      : `第 ${wave} 波施工完成！`;
+    const container = $('card-choices');
+    container.innerHTML = '';
+
+    if (cards.length === 0) {
+      const btn = document.createElement('button');
+      btn.className = 'upgrade-card branch-general';
+      btn.innerHTML = `
+        <div class="upgrade-icon">⛑️</div>
+        <div class="upgrade-body">
+          <h3>紧急补给 <span class="branch-tag">工地保障</span></h3>
+          <p>所有词条已满级！直接进入下一波施工。</p>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        screenCards.classList.add('hidden');
+        engine.applyUpgradeCard({
+          id: 'hard_hat',
+          name: '加厚安全帽',
+          branch: 'general',
+          branchLabel: '工地保障',
+          desc: '',
+          icon: '⛑️',
+          maxStacks: 99,
+        });
+      });
+      container.appendChild(btn);
+    } else {
+      for (const card of cards) {
+        const btn = document.createElement('button');
+        btn.className = `upgrade-card branch-${card.branch}`;
+        btn.innerHTML = `
+          <div class="upgrade-icon">${card.icon}</div>
+          <div class="upgrade-body">
+            <h3>${card.name} <span class="branch-tag">${card.branchLabel}</span></h3>
+            <p>${card.desc}</p>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          screenCards.classList.add('hidden');
+          engine.applyUpgradeCard(card);
+        });
+        container.appendChild(btn);
+      }
+    }
+
+    screenCards.classList.remove('hidden');
+  }, bannerDuration);
+}
+
+function showGameOver(stats: {
+  wave: number;
+  score: number;
+  scrapEarned: number;
+  blueprintsEarned: number;
+  bricksBroken: number;
+  bossesDefeated: number;
+  rebarId: RebarId;
+}): void {
+  progress.scrap += stats.scrapEarned;
+  progress.blueprints += stats.blueprintsEarned;
+  progress.bestWave = Math.max(progress.bestWave, stats.wave);
+  progress.bestScore = Math.max(progress.bestScore, stats.score);
+  progress.totalBricksBroken += stats.bricksBroken;
+  progress.totalBossesDefeated += stats.bossesDefeated;
+  progress.runHistory.push({
+    wave: stats.wave,
+    score: stats.score,
+    rebarId: stats.rebarId,
+    date: new Date().toLocaleDateString('zh-CN'),
+  });
+  progress.runHistory.sort((a, b) => b.score - a.score);
+  progress.runHistory = progress.runHistory.slice(0, 5);
+  saveProgress(progress);
+  engine.setProgress(progress);
+
+  $('go-wave').textContent = String(stats.wave);
+  $('go-score').textContent = stats.score.toLocaleString();
+  $('go-scrap').textContent = `+${stats.scrapEarned}`;
+  $('go-bp').textContent = `+${stats.blueprintsEarned}`;
+
+  hudTop.classList.add('hidden');
+  mobileControls.classList.add('hidden');
+  touchHint.classList.add('hidden');
+  screenGameOver.classList.remove('hidden');
+}
+
+function startGame(): void {
+  sound.unlock();
+  screenTitle.classList.add('hidden');
+  screenWorkshop.classList.add('hidden');
+  screenGameOver.classList.add('hidden');
+  screenCards.classList.add('hidden');
+  screenPause.classList.add('hidden');
+  screenDev.classList.add('hidden');
+  hudTop.classList.remove('hidden');
+  mobileControls.classList.remove('hidden');
+  touchHint.classList.remove('hidden');
+  setTimeout(() => touchHint.classList.add('hidden'), 5000);
+
+  engine.setProgress(progress);
+  engine.startNewRun(progress.selectedRebar);
+}
+
+// Pointer / Touch controls directly on playfield (Mobile-first!)
+let activePointerId: number | null = null;
+let pointerStartY = 0;
+let pointerSwipedUp = false;
+
+function clientXToLogicalX(clientX: number): number {
+  const rect = pixiRoot.getBoundingClientRect();
+  if (rect.width <= 0) return LOGICAL_WIDTH / 2;
+  const ratio = (clientX - rect.left) / rect.width;
+  return ratio * LOGICAL_WIDTH;
+}
+
+stageWrap.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+});
+
+stageWrap.addEventListener('pointerdown', (e) => {
+  sound.unlock();
+  if (e.pointerType === 'mouse') {
+    engine.setPointerTargetX(clientXToLogicalX(e.clientX));
+    if (e.button === 0) {
+      engine.triggerUppercut(true);
+    } else if (e.button === 2) {
+      e.preventDefault();
+      engine.triggerActiveSkill();
+    }
+    return;
+  }
+
+  activePointerId = e.pointerId;
+  pointerStartY = e.clientY;
+  pointerSwipedUp = false;
+  stageWrap.setPointerCapture(e.pointerId);
+  engine.setPointerTargetX(clientXToLogicalX(e.clientX));
+});
+
+stageWrap.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    engine.setPointerTargetX(clientXToLogicalX(e.clientX));
+    return;
+  }
+
+  if (activePointerId !== e.pointerId) return;
+  engine.setPointerTargetX(clientXToLogicalX(e.clientX));
+
+  // Swipe-up gesture triggers Uppercut Smash on mobile!
+  if (!pointerSwipedUp && pointerStartY - e.clientY > 42) {
+    pointerSwipedUp = true;
+    engine.triggerUppercut(false);
+  }
+});
+
+const endPointer = (e: PointerEvent) => {
+  if (e.pointerType === 'mouse') {
+    if (e.button === 0) {
+      engine.releaseUppercut();
+    }
+    return;
+  }
+
+  if (activePointerId !== e.pointerId) return;
+  // Quick tap on canvas launches ball or triggers uppercut
+  if (!pointerSwipedUp && Math.abs(e.clientY - pointerStartY) < 12) {
+    engine.triggerUppercut(false);
+  }
+  activePointerId = null;
+};
+
+stageWrap.addEventListener('pointerup', endPointer);
+stageWrap.addEventListener('pointercancel', endPointer);
+
+// Mobile thumb buttons
+btnSmash.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  engine.triggerUppercut(true);
+});
+btnSmash.addEventListener('pointerup', (e) => {
+  e.preventDefault();
+  engine.releaseUppercut();
+});
+btnSmash.addEventListener('pointercancel', () => engine.releaseUppercut());
+
+btnSkill.addEventListener('click', () => engine.triggerActiveSkill());
+
+function setGameSpeed(scale: number): void {
+  engine.setTimeScale(scale);
+  btnSpeed.textContent = `${scale}x`;
+  renderSpeedRows();
+}
+
+function renderSpeedRows(): void {
+  const current = engine.getTimeScale();
+  for (const rowId of ['pause-speed-row', 'dev-speed-row']) {
+    const row = $(rowId);
+    row.innerHTML = '';
+    for (const spd of SPEED_OPTIONS) {
+      const btn = document.createElement('button');
+      btn.className = `speed-chip ${Math.abs(current - spd) < 0.01 ? 'active' : ''}`;
+      btn.textContent = `${spd}x`;
+      btn.addEventListener('click', () => {
+        sound.unlock();
+        setGameSpeed(spd);
+      });
+      row.appendChild(btn);
+    }
+  }
+}
+
+function openPauseMenu(): void {
+  if (!engine.isRunning()) return;
+  engine.setPaused(true);
+  screenDev.classList.add('hidden');
+  $('btn-pause-mute').textContent = progress.soundMuted ? '🔇 音效：关闭' : '🔊 音效：开启';
+  renderSpeedRows();
+  screenPause.classList.remove('hidden');
+}
+
+function closePauseMenu(): void {
+  screenPause.classList.add('hidden');
+  if (screenCards.classList.contains('hidden') && screenDev.classList.contains('hidden')) {
+    engine.setPaused(false);
+  }
+}
+
+function renderDevMenu(): void {
+  const godBtn = $<HTMLButtonElement>('dev-toggle-god');
+  const godOn = engine.isInfiniteHp();
+  godBtn.textContent = godOn ? '🛡️ 无敌(无限HP): 开' : '🛡️ 无敌(无限HP): 关';
+  godBtn.classList.toggle('active', godOn);
+
+  const bottomBtn = $<HTMLButtonElement>('dev-toggle-bottom');
+  const resetTop = engine.getBrickBottomAction() === 'reset_top';
+  bottomBtn.textContent = resetTop ? '🧱 触底: 退回顶部' : '🧱 触底: Game Over';
+  bottomBtn.classList.toggle('active', resetTop);
+
+  renderSpeedRows();
+
+  // Brick HP multiplier selector
+  const hpMultRow = $('dev-hp-mult-row');
+  hpMultRow.innerHTML = '';
+  for (const mult of [0.5, 1, 1.5, 2]) {
+    const btn = document.createElement('button');
+    btn.className = `speed-chip ${Math.abs(engine.getBrickHpMult() - mult) < 0.01 ? 'active' : ''}`;
+    btn.textContent = `HP ${mult}x`;
+    btn.addEventListener('click', () => {
+      engine.setBrickHpMult(mult);
+      renderDevMenu();
+    });
+    hpMultRow.appendChild(btn);
+  }
+
+  // Affixes
+  const affixList = $('dev-affix-list');
+  affixList.innerHTML = '';
+  for (const id of Object.keys(WAVE_AFFIXES) as WaveAffixId[]) {
+    const af = WAVE_AFFIXES[id];
+    const btn = document.createElement('button');
+    btn.className = 'dev-chip';
+    btn.textContent = af.name;
+    btn.style.borderColor = af.color;
+    btn.addEventListener('click', () => {
+      engine.devSetAffix(id);
+    });
+    affixList.appendChild(btn);
+  }
+
+  // Rebars
+  const rebarList = $('dev-rebar-list');
+  rebarList.innerHTML = '';
+  for (const id of REBAR_ORDER) {
+    const cfg = REBAR_CONFIGS[id];
+    const btn = document.createElement('button');
+    btn.className = `rebar-chip ${progress.selectedRebar === id ? 'selected' : ''}`;
+    btn.innerHTML = `${getRebarIconSvg(id)}<div>${cfg.name}</div><span>${cfg.tag}</span>`;
+    btn.addEventListener('click', () => {
+      progress.selectedRebar = id;
+      saveProgress(progress);
+      engine.switchRebarInRun(id);
+      renderDevMenu();
+    });
+    rebarList.appendChild(btn);
+  }
+
+  // Ball Skins in Dev Menu
+  const devSkinList = $('dev-skin-list');
+  devSkinList.innerHTML = '';
+  for (const sid of BALL_SKIN_ORDER) {
+    const skin = BALL_SKINS[sid];
+    const btn = document.createElement('button');
+    btn.className = `speed-chip ${progress.selectedBallSkin === sid ? 'active' : ''}`;
+    btn.textContent = skin.name;
+    btn.addEventListener('click', () => {
+      progress.selectedBallSkin = sid;
+      saveProgress(progress);
+      engine.setProgress(progress);
+      renderDevMenu();
+    });
+    devSkinList.appendChild(btn);
+  }
+
+  // Cards (dynamically reflects all cards, including Phase 2B additions!)
+  const cardList = $('dev-card-list');
+  cardList.innerHTML = '';
+  for (const card of UPGRADE_CARDS) {
+    const count = engine.getCardCount(card.id);
+    const btn = document.createElement('button');
+    btn.className = 'dev-card-btn';
+    btn.innerHTML = `<span>${card.icon} ${card.name}</span><strong>x${count}</strong>`;
+    btn.addEventListener('click', () => {
+      engine.devApplyCardById(card.id);
+      renderDevMenu();
+    });
+    cardList.appendChild(btn);
+  }
+}
+
+function openDevMenu(): void {
+  if (!engine.isRunning()) return;
+  engine.setPaused(true);
+  screenPause.classList.add('hidden');
+  renderDevMenu();
+  screenDev.classList.remove('hidden');
+}
+
+function closeDevMenu(): void {
+  screenDev.classList.add('hidden');
+  if (screenCards.classList.contains('hidden') && screenPause.classList.contains('hidden')) {
+    engine.setPaused(false);
+  }
+}
+
+btnSpeed.addEventListener('click', () => {
+  sound.unlock();
+  const idx = SPEED_OPTIONS.findIndex((s) => Math.abs(s - engine.getTimeScale()) < 0.01);
+  const next = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+  setGameSpeed(next);
+});
+
+btnPause.addEventListener('click', () => {
+  sound.unlock();
+  if (screenPause.classList.contains('hidden')) openPauseMenu();
+  else closePauseMenu();
+});
+
+$('btn-deck').addEventListener('click', () => {
+  $('deck-drawer').classList.toggle('hidden');
+});
+
+btnDev.addEventListener('click', () => {
+  sound.unlock();
+  if (screenDev.classList.contains('hidden')) openDevMenu();
+  else closeDevMenu();
+});
+
+// Pause menu buttons (also click outside card to resume)
+screenPause.addEventListener('click', (e) => {
+  if (e.target === screenPause) closePauseMenu();
+});
+$('btn-resume').addEventListener('click', closePauseMenu);
+$('btn-restart').addEventListener('click', startGame);
+$('btn-pause-dev').addEventListener('click', openDevMenu);
+$('btn-pause-mute').addEventListener('click', () => {
+  progress.soundMuted = !progress.soundMuted;
+  sound.muted = progress.soundMuted;
+  $('btn-pause-mute').textContent = progress.soundMuted ? '🔇 音效：关闭' : '🔊 音效：开启';
+  saveProgress(progress);
+});
+$('btn-pause-home').addEventListener('click', () => {
+  engine.stopRun();
+  screenPause.classList.add('hidden');
+  screenDev.classList.add('hidden');
+  hudTop.classList.add('hidden');
+  mobileControls.classList.add('hidden');
+  touchHint.classList.add('hidden');
+  screenTitle.classList.remove('hidden');
+  renderTitleScreen();
+});
+
+// Dev menu buttons
+$('btn-dev-close').addEventListener('click', closeDevMenu);
+$('dev-toggle-god').addEventListener('click', () => {
+  engine.setInfiniteHp(!engine.isInfiniteHp());
+  renderDevMenu();
+});
+$('dev-toggle-bottom').addEventListener('click', () => {
+  const next = engine.getBrickBottomAction() === 'gameover' ? 'reset_top' : 'gameover';
+  engine.setBrickBottomAction(next);
+  renderDevMenu();
+});
+$('dev-fill-energy').addEventListener('click', () => {
+  engine.devFillSkillEnergy();
+});
+$('dev-spawn-capsule').addEventListener('click', () => {
+  engine.devSpawnCapsule();
+  closeDevMenu();
+});
+$('dev-clear-wave').addEventListener('click', () => {
+  screenDev.classList.add('hidden');
+  engine.devClearWave();
+});
+$('dev-wave-next').addEventListener('click', () => {
+  engine.devJumpToWave(lastHudWave + 1);
+  closeDevMenu();
+});
+$('dev-boss-5').addEventListener('click', () => {
+  engine.devJumpToWave(5);
+  closeDevMenu();
+});
+$('dev-boss-10').addEventListener('click', () => {
+  engine.devJumpToWave(10);
+  closeDevMenu();
+});
+$('dev-boss-15').addEventListener('click', () => {
+  engine.devJumpToWave(15);
+  closeDevMenu();
+});
+$('dev-add-res').addEventListener('click', () => {
+  progress.scrap += 500;
+  progress.blueprints += 5;
+  saveProgress(progress);
+  engine.setProgress(progress);
+  sound.cardPick();
+});
+$('dev-reset-cards').addEventListener('click', () => {
+  engine.devResetCards();
+  renderDevMenu();
+});
+
+// UI navigation buttons
+$('btn-start').addEventListener('click', startGame);
+$('btn-retry').addEventListener('click', startGame);
+$('btn-workshop').addEventListener('click', openWorkshop);
+$('btn-achievements').addEventListener('click', () => {
+  screenTitle.classList.add('hidden');
+  screenAchievements.classList.remove('hidden');
+  renderAchievements();
+});
+$('btn-ach-back').addEventListener('click', () => {
+  screenAchievements.classList.add('hidden');
+  screenTitle.classList.remove('hidden');
+  renderTitleScreen();
+});
+
+function renderStatsScreen(): void {
+  $('stat-bricks').textContent = String(progress.totalBricksBroken);
+  $('stat-bosses').textContent = String(progress.totalBossesDefeated);
+  const list = $('history-list');
+  list.innerHTML = '';
+  if (progress.runHistory.length === 0) {
+    list.innerHTML = '<div class="talent-item"><div class="talent-info"><p>暂无完赛记录（关闭无敌模式挑战一局即可登榜！）</p></div></div>';
+    return;
+  }
+  progress.runHistory.forEach((rec, idx) => {
+    const row = document.createElement('div');
+    row.className = 'talent-item';
+    row.innerHTML = `
+      <div class="talent-info">
+        <h3>#${idx + 1} · ${rec.score.toLocaleString()} 分 <span style="color:#fbbf24">WAVE ${rec.wave}</span></h3>
+        <p>${REBAR_CONFIGS[rec.rebarId]?.name ?? rec.rebarId} · ${rec.date}</p>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+$('btn-stats').addEventListener('click', () => {
+  screenTitle.classList.add('hidden');
+  screenStats.classList.remove('hidden');
+  renderStatsScreen();
+});
+$('btn-stats-back').addEventListener('click', () => {
+  screenStats.classList.add('hidden');
+  screenTitle.classList.remove('hidden');
+  renderTitleScreen();
+});
+$('btn-workshop-back').addEventListener('click', () => {
+  screenWorkshop.classList.add('hidden');
+  screenTitle.classList.remove('hidden');
+  renderTitleScreen();
+});
+$('btn-go-home').addEventListener('click', () => {
+  screenGameOver.classList.add('hidden');
+  screenTitle.classList.remove('hidden');
+  renderTitleScreen();
+});
+
+// Desktop keyboard support: Space / Escape opens Basic Pause Menu!
+window.addEventListener('keydown', (e) => {
+  if ((e.code === 'Escape' || e.code === 'Space') && engine.isRunning() && !e.repeat) {
+    e.preventDefault();
+    if (!screenDev.classList.contains('hidden')) closeDevMenu();
+    else if (!screenPause.classList.contains('hidden')) closePauseMenu();
+    else openPauseMenu();
+    return;
+  }
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') engine.setKey('left', true);
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') engine.setKey('right', true);
+  if (e.code === 'KeyJ' && !e.repeat) {
+    engine.triggerUppercut(true);
+  }
+  if (e.code === 'KeyE' && !e.repeat) {
+    engine.triggerActiveSkill();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') engine.setKey('left', false);
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') engine.setKey('right', false);
+  if (e.code === 'KeyJ') engine.releaseUppercut();
+});
+
+// Boot PixiJS engine
+engine.mount(pixiRoot).then(() => {
+  renderTitleScreen();
+});

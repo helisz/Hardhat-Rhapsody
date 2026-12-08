@@ -1,0 +1,9 @@
+{
+  "name": "工地狂想曲：百炼钢筋",
+  "short_name": "百炼钢筋",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b14",
+  "theme_color": "#0f172a"
+}
