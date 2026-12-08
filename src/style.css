@@ -672,9 +672,16 @@ body {
   margin-top: calc(-4 * var(--u));
 }
 
+.title-top-tools .icon-btn {
+  height: calc(36 * var(--u));
+  min-width: calc(38 * var(--u));
+  padding: 0 calc(9 * var(--u));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .lang-pill-btn {
-  height: auto;
-  padding: calc(5 * var(--u)) calc(10 * var(--u));
   font-size: calc(11.5 * var(--u));
   border-color: #ca8a04;
   color: #fef08a;
@@ -760,10 +767,10 @@ body {
 
 .start-hero-btn {
   font-family: var(--display-font);
-  font-size: calc(20 * var(--u));
-  font-weight: 400;
-  letter-spacing: 2px;
-  padding: calc(16 * var(--u)) calc(14 * var(--u));
+  font-size: calc(27 * var(--u));
+  font-weight: 900;
+  letter-spacing: 3px;
+  padding: calc(17 * var(--u)) calc(16 * var(--u));
 }
 
 .weapon-card-grid {
@@ -856,22 +863,24 @@ body {
 
 .title-main {
   font-family: var(--display-font);
-  font-size: calc(46 * var(--u));
-  font-weight: 400;
+  font-size: calc(48 * var(--u));
+  font-weight: 900;
   letter-spacing: 2px;
-  background: linear-gradient(180deg, #fef9c3 0%, #f59e0b 58%, #ea580c 100%);
+  background: linear-gradient(180deg, #fef9c3 0%, #f59e0b 55%, #dc2626 100%);
   -webkit-background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 6px 18px rgba(234, 88, 12, 0.45));
+  -webkit-text-stroke: 1.5px rgba(254, 240, 138, 0.55);
+  filter: drop-shadow(0 6px 20px rgba(234, 88, 12, 0.65));
 }
 
 .title-sub {
   font-family: var(--display-font);
-  font-size: calc(21 * var(--u));
-  font-weight: 400;
-  color: #e2e8f0;
+  font-size: calc(22 * var(--u));
+  font-weight: 900;
+  color: #f8fafc;
   letter-spacing: 5px;
   margin-top: calc(8 * var(--u));
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
 }
 
 .game-tagline {

@@ -183,6 +183,8 @@ export class GameEngine {
   private paddleTargetX: number | null = null;
   private paddleVx = 0;
   private paddleTilt = 0; // radians
+  private facingDir: 1 | -1 = 1;
+  private walkPhase = 0;
   private smashLift = 0; // px
   private smashCooldown = 0;
   private smashAnimTimer = 0;
@@ -992,6 +994,23 @@ export class GameEngine {
     }
 
     if (!this.running || this.paused) {
+      // Title screen ambient rising fire & ember particles!
+      if (!this.running && Math.random() < dt * 26) {
+        const fx = PLAYFIELD_LEFT + Math.random() * PLAYFIELD_WIDTH;
+        const fy = LOGICAL_HEIGHT - 16;
+        const col = Math.random() < 0.45 ? 0xf97316 : Math.random() < 0.75 ? 0xfacc15 : 0xef4444;
+        this.particles.push({
+          x: fx,
+          y: fy,
+          vx: (Math.random() - 0.5) * 38,
+          vy: -(95 + Math.random() * 140),
+          size: 3 + Math.random() * 4.5,
+          color: col,
+          life: 1.6 + Math.random() * 1.4,
+          maxLife: 3.0,
+          gravity: -22,
+        });
+      }
       this.updateVfx(dt);
       return;
     }
@@ -1047,6 +1066,10 @@ export class GameEngine {
     }
 
     this.paddleVx = (this.paddleX - prevX) / Math.max(0.001, dt);
+    if (Math.abs(this.paddleVx) > 16) {
+      this.facingDir = this.paddleVx > 0 ? 1 : -1;
+      this.walkPhase += dt * Math.min(20, Math.abs(this.paddleVx) * 0.045 + 9);
+    }
     const targetTilt = Math.max(-1, Math.min(1, this.paddleVx / 480)) * ((12 * Math.PI) / 180);
     this.paddleTilt += (targetTilt - this.paddleTilt) * Math.min(1, dt * 14);
 
@@ -1183,12 +1206,10 @@ export class GameEngine {
       for (const h of this.hazards) {
         if (h.reflected) {
           this.spawnParticles(h.x, h.y, 2, 0xfef08a, 75, 0);
-        } else if (h.kind === 'steam_orb') {
-          this.spawnParticles(h.x, h.y, 1, 0xe0f2fe, 35, -70);
-        } else if (h.kind === 'magma_spark' || h.kind === 'quake_shard') {
-          this.spawnParticles(h.x, h.y, 1, 0xf97316, 55, 20);
         } else {
-          this.spawnParticles(h.x, h.y, 1, h.color, 40, 20);
+          // Every enemy projectile emits vivid red/purple trailing particles!
+          const trailCol = h.color === 0xa855f7 ? 0xc084fc : 0xf87171;
+          this.spawnParticles(h.x, h.y, 2, trailCol, 55, 10);
         }
       }
     }
@@ -1427,7 +1448,9 @@ export class GameEngine {
     this.addSkillEnergy(source === 'explosion' ? 6 + this.modifiers.blastEnergyBonus : 5);
 
     const color = this.getBrickColor(b.type);
-    this.spawnParticles(b.x, b.y, 14, color, 260);
+    // Rich brick & rebar shatter burst particles!
+    this.spawnParticles(b.x, b.y, 18, color, 290, 360);
+    this.spawnParticles(b.x, b.y, 8, b.type === 'rebar_concrete' || b.type === 'steel' ? 0xfacc15 : 0xf8fafc, 220, 260);
     sound.brickBreak();
 
     // Special brick triggers!
@@ -1679,7 +1702,7 @@ export class GameEngine {
             const shooter = shooters[Math.floor(Math.random() * shooters.length)];
             const roll = Math.random();
             if (roll < 0.34) {
-              // Fast tiny red mortar shard
+              // Fast tiny crimson mortar shard
               this.hazards.push({
                 id: this.nextHazardId++,
                 x: shooter.x,
@@ -1689,12 +1712,12 @@ export class GameEngine {
                 radius: 5.2,
                 hp: 1,
                 kind: 'brick_mortar',
-                color: 0xf97316,
+                color: 0xef4444,
                 coreColor: 0xfef08a,
                 destructible: true,
               });
             } else if (roll < 0.68) {
-              // Parabolic small gray concrete chunk
+              // Parabolic neon-purple shard
               this.hazards.push({
                 id: this.nextHazardId++,
                 x: shooter.x,
@@ -1705,12 +1728,12 @@ export class GameEngine {
                 radius: 5.6,
                 hp: 1,
                 kind: 'brick_chunk',
-                color: 0x94a3b8,
-                coreColor: 0xf1f5f9,
+                color: 0xa855f7,
+                coreColor: 0xf3e8ff,
                 destructible: true,
               });
             } else {
-              // Crisp cyan spark needle
+              // Crisp purple-red spark needle
               this.hazards.push({
                 id: this.nextHazardId++,
                 x: shooter.x,
@@ -1720,8 +1743,8 @@ export class GameEngine {
                 radius: 5.0,
                 hp: 1,
                 kind: 'brick_spark',
-                color: 0x38bdf8,
-                coreColor: 0xffffff,
+                color: 0xa855f7,
+                coreColor: 0xfca5a5,
                 destructible: true,
               });
             }
@@ -1893,7 +1916,7 @@ export class GameEngine {
               radius: 6,
               hp: 1,
               kind: boss.kind === 'pile_driver' ? 'steam_orb' : 'magma_spark',
-              color: boss.kind === 'pile_driver' ? 0x38bdf8 : 0xf97316,
+              color: boss.kind === 'pile_driver' ? 0xa855f7 : 0xef4444,
               coreColor: 0xfef08a,
               destructible: true,
             });
@@ -1951,8 +1974,8 @@ export class GameEngine {
             radius: 6,
             hp: 1,
             kind: 'crane_bolt',
-            color: 0xeab308,
-            coreColor: 0xfef9c3,
+            color: 0xa855f7,
+            coreColor: 0xf3e8ff,
             destructible: true,
           });
         }
@@ -2284,7 +2307,10 @@ export class GameEngine {
   private takePlayerDamage(amount: number, reason: string): void {
     this.workerHurtTimer = 0.28;
     this.callbacks.onPlayerHit();
-    this.spawnParticles(this.paddleX, PADDLE_Y + 12, 14, 0xef4444, 240);
+    // Rebar & shield shatter sparks!
+    const rebarCol = REBAR_CONFIGS[this.rebarId].color;
+    this.spawnParticles(this.paddleX, PADDLE_Y, 18, rebarCol, 280, 300);
+    this.spawnParticles(this.paddleX, PADDLE_Y + 12, 14, 0xef4444, 240, 260);
 
     // Shield absorbs hit before HP!
     if (this.shield > 0) {
@@ -2663,21 +2689,52 @@ export class GameEngine {
         .stroke({ color: 0xe2e8f0, width: 1.8, alpha: 0.45 });
     }
 
-    // Playfield border frame
-    g.rect(PLAYFIELD_LEFT, topY, PLAYFIELD_WIDTH, h).stroke({ color: 0x334155, width: 2 });
+    // Bottom Construction Site Platform for the Hardhat Uncle to walk on!
+    const platTop = PADDLE_Y + 60;
+    const platH = botY - platTop;
+    // Heavy steel-concrete deck
+    g.rect(PLAYFIELD_LEFT, platTop, PLAYFIELD_WIDTH, platH)
+      .fill({ color: 0x1e293b })
+      .stroke({ color: 0x475569, width: 2 });
+    // Top steel walkway tread plate + yellow-black edge trim
+    g.rect(PLAYFIELD_LEFT, platTop, PLAYFIELD_WIDTH, 10).fill({ color: 0x334155 });
+    for (let px = PLAYFIELD_LEFT; px < PLAYFIELD_RIGHT; px += 22) {
+      g.rect(px, platTop + 2, 10, 5).fill({ color: 0xf59e0b, alpha: 0.75 });
+    }
+    // Steel truss support struts under the walkway
+    for (let sx = PLAYFIELD_LEFT + 28; sx < PLAYFIELD_RIGHT - 16; sx += 76) {
+      g.rect(sx, platTop + 10, 8, platH - 10).fill({ color: 0x0f172a });
+      g.moveTo(sx + 8, platTop + 12)
+        .lineTo(sx + 68, botY - 2)
+        .stroke({ color: 0x334155, width: 2.5 });
+      g.moveTo(sx + 68, platTop + 12)
+        .lineTo(sx + 8, botY - 2)
+        .stroke({ color: 0x334155, width: 2.5 });
+    }
 
-    // Animated Danger Hazard Line
-    g.moveTo(PLAYFIELD_LEFT, DANGER_LINE_Y)
-      .lineTo(PLAYFIELD_RIGHT, DANGER_LINE_Y)
-      .stroke({ color: 0xef4444, width: 3, alpha: 0.85 });
-    const stripeShift = (this.elapsed * 32) % 24;
-    for (let x = PLAYFIELD_LEFT - 24 + stripeShift; x < PLAYFIELD_RIGHT; x += 24) {
+    // Playfield border frame
+    g.rect(PLAYFIELD_LEFT, topY, PLAYFIELD_WIDTH, h).stroke({ color: 0x475569, width: 2.5 });
+
+    // High-Visibility Animated Caution Line (DANGER_LINE_Y)
+    g.rect(PLAYFIELD_LEFT, DANGER_LINE_Y - 5, PLAYFIELD_WIDTH, 10).fill({ color: 0x090d16, alpha: 0.85 });
+    const stripeShift = (this.elapsed * 38) % 28;
+    for (let x = PLAYFIELD_LEFT - 28 + stripeShift; x < PLAYFIELD_RIGHT; x += 28) {
       const sx = Math.max(PLAYFIELD_LEFT, x);
-      const sw = Math.min(12, PLAYFIELD_RIGHT - sx);
+      const sw = Math.min(14, PLAYFIELD_RIGHT - sx);
       if (sw > 0) {
-        g.rect(sx, DANGER_LINE_Y - 3, sw, 6).fill({ color: 0xfacc15, alpha: 0.65 });
+        g.rect(sx, DANGER_LINE_Y - 3.5, sw, 7).fill({ color: 0xfacc15, alpha: 0.92 });
       }
     }
+    g.moveTo(PLAYFIELD_LEFT, DANGER_LINE_Y - 5)
+      .lineTo(PLAYFIELD_RIGHT, DANGER_LINE_Y - 5)
+      .stroke({ color: 0xef4444, width: 2 });
+    g.moveTo(PLAYFIELD_LEFT, DANGER_LINE_Y + 5)
+      .lineTo(PLAYFIELD_RIGHT, DANGER_LINE_Y + 5)
+      .stroke({ color: 0xef4444, width: 2 });
+    // Blinking red hazard beacons on both ends
+    const beaconAlpha = 0.4 + Math.abs(Math.sin(this.elapsed * 6)) * 0.6;
+    g.circle(PLAYFIELD_LEFT + 7, DANGER_LINE_Y, 5).fill({ color: 0xef4444, alpha: beaconAlpha });
+    g.circle(PLAYFIELD_RIGHT - 7, DANGER_LINE_Y, 5).fill({ color: 0xef4444, alpha: beaconAlpha });
   }
 
   private getBrickColor(type: Brick['type']): number {
@@ -2818,15 +2875,16 @@ export class GameEngine {
           .fill({ color: baseColor })
           .stroke({ color: strokeColor, width: strokeWidth });
       } else if (b.shape === 'long') {
-        // Extra-long spanning steel/cement girder with rivets
-        g.roundRect(x, y, b.w, b.h, 5)
+        // Extra-long right-angle steel/cement girder with rivets
+        g.rect(x, y, b.w, b.h)
           .fill({ color: baseColor })
           .stroke({ color: strokeColor, width: strokeWidth });
         g.rect(x + 8, y + 8, b.w - 16, b.h - 16).stroke({ color: 0x0f172a, width: 1.5, alpha: 0.4 });
         g.circle(x + 12, b.y, 2.2).fill({ color: 0xe2e8f0, alpha: 0.7 });
         g.circle(x + b.w - 12, b.y, 2.2).fill({ color: 0xe2e8f0, alpha: 0.7 });
       } else {
-        g.roundRect(x, y, b.w, b.h, 6)
+        // Sharp right-angle brick (no rounded corners!)
+        g.rect(x, y, b.w, b.h)
           .fill({ color: baseColor })
           .stroke({ color: strokeColor, width: strokeWidth });
       }
@@ -3109,35 +3167,59 @@ export class GameEngine {
       }
     }
 
-    // Hard-edged metallic rectangular pickup capsules
+    // Distinct, iconic NO-TRAIL powerup silhouettes (completely distinct from red/purple trailing enemy bullets!)
     for (const p of this.pickups) {
       if (p.kind === 'scrap') {
-        g.rect(p.x - 5, p.y - 5, 10, 10).fill({ color: 0xfacc15 }).stroke({ color: 0x0f172a, width: 2 });
-        continue;
-      }
-      const colors: Record<Exclude<PickupKind, 'scrap'>, number> = {
-        hp: 0xef4444,
-        bomb: 0xf97316,
-        multiball: 0xfacc15,
-        fireball: 0xdc2626,
-        expand: 0x38bdf8,
-        energy: 0x22c55e,
-      };
-      const col = colors[p.kind];
-      g.rect(p.x - 13, p.y - 8, 26, 16).fill({ color: 0x0f172a }).stroke({ color: col, width: 2.5 });
-      g.rect(p.x - 10, p.y - 5, 20, 10).fill({ color: col, alpha: 0.85 });
-      // Crisp center emblem
-      if (p.kind === 'hp') {
-        g.rect(p.x - 4, p.y - 1.5, 8, 3).fill({ color: 0xffffff });
-        g.rect(p.x - 1.5, p.y - 4, 3, 8).fill({ color: 0xffffff });
+        // Hexagonal silver-gold industrial nut
+        g.moveTo(p.x - 6, p.y - 3)
+          .lineTo(p.x, p.y - 7)
+          .lineTo(p.x + 6, p.y - 3)
+          .lineTo(p.x + 6, p.y + 3)
+          .lineTo(p.x, p.y + 7)
+          .lineTo(p.x - 6, p.y + 3)
+          .closePath()
+          .fill({ color: 0xfacc15 })
+          .stroke({ color: 0x090d16, width: 2 });
+        g.circle(p.x, p.y, 2.2).fill({ color: 0x090d16 });
+      } else if (p.kind === 'hp') {
+        // White Medkit Case with bold red cross
+        g.rect(p.x - 11, p.y - 9, 22, 18).fill({ color: 0xf8fafc }).stroke({ color: 0x090d16, width: 2 });
+        g.rect(p.x - 5, p.y - 12, 10, 3).fill({ color: 0x475569 });
+        g.rect(p.x - 6, p.y - 2, 12, 4).fill({ color: 0xef4444 });
+        g.rect(p.x - 2, p.y - 6, 4, 12).fill({ color: 0xef4444 });
+      } else if (p.kind === 'bomb') {
+        // Classic round black iron bomb with bright yellow fuse spark
+        g.circle(p.x, p.y + 2, 9.5).fill({ color: 0x1e293b }).stroke({ color: 0xf97316, width: 2 });
+        g.rect(p.x - 3, p.y - 10, 6, 4).fill({ color: 0x64748b });
+        g.circle(p.x + 3, p.y - 12, 3.2).fill({ color: 0xfef08a });
       } else if (p.kind === 'multiball') {
-        g.circle(p.x - 4, p.y, 2.3).fill({ color: 0x0f172a });
-        g.circle(p.x + 4, p.y, 2.3).fill({ color: 0x0f172a });
-        g.circle(p.x, p.y - 2, 2.3).fill({ color: 0x0f172a });
+        // Golden 3-ball triangle cluster
+        g.circle(p.x, p.y - 5, 5).fill({ color: 0xfde047 }).stroke({ color: 0x090d16, width: 1.8 });
+        g.circle(p.x - 5.5, p.y + 4, 5).fill({ color: 0xfde047 }).stroke({ color: 0x090d16, width: 1.8 });
+        g.circle(p.x + 5.5, p.y + 4, 5).fill({ color: 0xfde047 }).stroke({ color: 0x090d16, width: 1.8 });
+      } else if (p.kind === 'fireball') {
+        // Blazing flame teardrop icon
+        g.moveTo(p.x, p.y - 12)
+          .quadraticCurveTo(p.x + 12, p.y + 2, p.x, p.y + 10)
+          .quadraticCurveTo(p.x - 12, p.y + 2, p.x, p.y - 12)
+          .closePath()
+          .fill({ color: 0xf97316 })
+          .stroke({ color: 0xfef08a, width: 2 });
+        g.circle(p.x, p.y + 2, 4).fill({ color: 0xfef9c3 });
       } else if (p.kind === 'expand') {
-        g.moveTo(p.x - 7, p.y).lineTo(p.x + 7, p.y).stroke({ color: 0xffffff, width: 2.5 });
-      } else {
-        g.circle(p.x, p.y, 3).fill({ color: 0xffffff });
+        // Cyan horizontal double-headed arrow bar
+        g.rect(p.x - 10, p.y - 3, 20, 6).fill({ color: 0x38bdf8 }).stroke({ color: 0x090d16, width: 1.5 });
+        g.moveTo(p.x - 16, p.y).lineTo(p.x - 9, p.y - 7).lineTo(p.x - 9, p.y + 7).closePath().fill({ color: 0xbae6fd });
+        g.moveTo(p.x + 16, p.y).lineTo(p.x + 9, p.y - 7).lineTo(p.x + 9, p.y + 7).closePath().fill({ color: 0xbae6fd });
+      } else if (p.kind === 'energy') {
+        // Green-cyan industrial battery with lightning bolt
+        g.rect(p.x - 8, p.y - 10, 16, 20).fill({ color: 0x16a34a }).stroke({ color: 0x090d16, width: 2 });
+        g.rect(p.x - 4, p.y - 13, 8, 3).fill({ color: 0xcbd5e1 });
+        g.moveTo(p.x + 2, p.y - 6)
+          .lineTo(p.x - 3, p.y + 1)
+          .lineTo(p.x + 1, p.y + 1)
+          .lineTo(p.x - 2, p.y + 7)
+          .stroke({ color: 0xfef08a, width: 2.2 });
       }
     }
   }
@@ -3219,107 +3301,113 @@ export class GameEngine {
       g.rect(pts[pts.length - 1].x - 3, pts[pts.length - 1].y - 9, 6, 18).fill({ color: 0xfef3c7 });
     }
 
-    // 2. Stout Hardhat Uncle Sprite carrying the girder across his shoulders!
-    const isMoving = Math.abs(this.paddleVx) > 22;
-    const walkCycle = isMoving ? Math.sin(this.elapsed * 18) : 0;
-    const walkBob = Math.abs(walkCycle) * 2.5;
-    const isSmashing = this.smashAnimTimer > 0;
-    const ux = this.paddleX;
-    const headY = baseY + 14 + walkBob;
-    const bodyY = headY + 26;
-
-    // Ground shadow under boots
-    g.ellipse(ux, bodyY + 27, 26, 5).fill({ color: 0x020617, alpha: 0.45 });
-
-    // Chunky brown work boots (alternating step when moving)
-    const stepL = walkCycle * 3.5;
-    const stepR = -walkCycle * 3.5;
-    g.roundRect(ux - 22, bodyY + 19 + stepL, 17, 9, 3)
-      .fill({ color: 0x92400e })
-      .stroke({ color: 0x090d16, width: 2 });
-    g.roundRect(ux + 5, bodyY + 19 + stepR, 17, 9, 3)
-      .fill({ color: 0x92400e })
-      .stroke({ color: 0x090d16, width: 2 });
-
-    // Left muscular arm (white sleeve) supporting the rebar from underneath!
-    g.moveTo(ux - 18, bodyY + 2)
-      .lineTo(ux - 31, baseY + 9)
-      .stroke({ color: 0x090d16, width: 14, cap: 'round' });
-    g.moveTo(ux - 18, bodyY + 2)
-      .lineTo(ux - 31, baseY + 9)
-      .stroke({ color: 0xe2e8f0, width: 10, cap: 'round' });
-    g.circle(ux - 31, baseY + 7, 5.5).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
-
-    // Right arm: clenched fist at side normally, or thrusting UP under the rebar on Uppercut!
-    if (isSmashing) {
-      g.moveTo(ux + 18, bodyY + 2)
-        .lineTo(ux + 31, baseY + 9)
-        .stroke({ color: 0x090d16, width: 14, cap: 'round' });
-      g.moveTo(ux + 18, bodyY + 2)
-        .lineTo(ux + 31, baseY + 9)
-        .stroke({ color: 0xe2e8f0, width: 10, cap: 'round' });
-      g.circle(ux + 31, baseY + 7, 5.5).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
-    } else {
-      g.moveTo(ux + 18, bodyY - 2)
-        .lineTo(ux + 25, bodyY + 11)
-        .stroke({ color: 0x090d16, width: 13, cap: 'round' });
-      g.moveTo(ux + 18, bodyY - 2)
-        .lineTo(ux + 25, bodyY + 11)
-        .stroke({ color: 0xe2e8f0, width: 9, cap: 'round' });
-      g.circle(ux + 25, bodyY + 13, 6).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
+    // Uppercut Rebar-Contour Aura Ring (wraps tightly around the active rebar shape!)
+    if (this.smashAnimTimer > 0) {
+      const auraT = this.smashAnimTimer / 0.22;
+      const expand = (1 - auraT) * 14;
+      g.moveTo(pts[0].x - expand * 0.4, pts[0].y - expand * 0.5);
+      for (let i = 1; i < pts.length; i++) {
+        g.lineTo(pts[i].x, pts[i].y - expand * 0.5);
+      }
+      g.stroke({ color: 0xfef08a, width: 5 * auraT + 2, alpha: auraT * 0.9, cap: 'round' });
+      g.ellipse(this.paddleX, baseY, halfW + 14 + expand, 22 + expand * 0.6).stroke({
+        color: 0xf97316,
+        width: 3 * auraT + 1,
+        alpha: auraT * 0.85,
+      });
     }
 
-    // White T-shirt chest + stout work overalls with brass buttons!
-    g.roundRect(ux - 19, bodyY - 6, 38, 27, 4)
+    // 2. Side-Profile Hardhat Uncle Sprite (faces left/right with walking leg cycle!)
+    const dir = this.facingDir; // 1 = right, -1 = left
+    const isMoving = Math.abs(this.paddleVx) > 16;
+    const stride = isMoving ? Math.sin(this.walkPhase) : 0;
+    const walkBob = isMoving ? Math.abs(Math.cos(this.walkPhase)) * 3 : 0;
+    const isSmashing = this.smashAnimTimer > 0;
+    const ux = this.paddleX;
+    const headY = baseY + 15 + walkBob;
+    const bodyY = headY + 23;
+
+    // Platform boot shadow
+    g.ellipse(ux, PADDLE_Y + 59, 24, 4.5).fill({ color: 0x020617, alpha: 0.45 });
+
+    // Back leg & chunky brown work boot (swings opposite to front leg)
+    const backFootX = ux - dir * (6 + stride * 10);
+    const backFootY = bodyY + 19 - Math.max(0, -stride) * 4;
+    g.moveTo(ux - dir * 3, bodyY + 10)
+      .lineTo(backFootX, backFootY)
+      .stroke({ color: 0x312e81, width: 10, cap: 'square' });
+    g.rect(backFootX - (dir > 0 ? 5 : 11), backFootY - 2, 16, 8)
+      .fill({ color: 0x78350f })
+      .stroke({ color: 0x090d16, width: 2 });
+
+    // Front leg & chunky brown work boot
+    const frontFootX = ux + dir * (6 + stride * 10);
+    const frontFootY = bodyY + 19 - Math.max(0, stride) * 4;
+    g.moveTo(ux + dir * 3, bodyY + 10)
+      .lineTo(frontFootX, frontFootY)
+      .stroke({ color: 0x4f46e5, width: 11, cap: 'square' });
+    g.rect(frontFootX - (dir > 0 ? 5 : 11), frontFootY - 2, 16, 8)
+      .fill({ color: 0x92400e })
+      .stroke({ color: 0x090d16, width: 2 });
+
+    // Side-profile stout torso (white t-shirt + work overalls + gold side button)
+    g.rect(ux - 14, bodyY - 8, 28, 24)
       .fill({ color: 0xe2e8f0 })
       .stroke({ color: 0x090d16, width: 2.2 });
-    // Overalls body & straps
-    g.roundRect(ux - 19, bodyY + 2, 38, 19, 3)
+    g.rect(ux - 14, bodyY + 1, 28, 15)
       .fill({ color: 0x4f46e5 })
       .stroke({ color: 0x090d16, width: 2.2 });
-    g.rect(ux - 15, bodyY - 5, 7, 10).fill({ color: 0x4f46e5 }).stroke({ color: 0x090d16, width: 1.5 });
-    g.rect(ux + 8, bodyY - 5, 7, 10).fill({ color: 0x4f46e5 }).stroke({ color: 0x090d16, width: 1.5 });
-    // Front overalls pocket & bright yellow brass buttons
-    g.rect(ux - 10, bodyY + 7, 20, 9).fill({ color: 0x4338ca }).stroke({ color: 0x090d16, width: 1.5 });
-    g.circle(ux - 11.5, bodyY + 4, 2.8).fill({ color: 0xfacc15 }).stroke({ color: 0x090d16, width: 1 });
-    g.circle(ux + 11.5, bodyY + 4, 2.8).fill({ color: 0xfacc15 }).stroke({ color: 0x090d16, width: 1 });
+    // Overalls shoulder strap & brass button
+    g.rect(ux - 4, bodyY - 7, 8, 11).fill({ color: 0x4f46e5 }).stroke({ color: 0x090d16, width: 1.5 });
+    g.circle(ux + dir * 2, bodyY + 3, 2.8).fill({ color: 0xfacc15 }).stroke({ color: 0x090d16, width: 1 });
 
-    // Ears
-    g.circle(ux - 19, headY + 2, 5).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 2 });
-    g.circle(ux + 19, headY + 2, 5).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 2 });
+    // Muscular side arm raised UP to shoulder-carry & heave the rebar!
+    const armElbowX = ux - dir * 13;
+    const armElbowY = bodyY - 1;
+    const handX = ux - dir * (isSmashing ? 18 : 15);
+    const handY = baseY + 6;
+    g.moveTo(ux - dir * 4, bodyY - 3)
+      .lineTo(armElbowX, armElbowY)
+      .lineTo(handX, handY)
+      .stroke({ color: 0x090d16, width: 12, cap: 'round', join: 'round' });
+    g.moveTo(ux - dir * 4, bodyY - 3)
+      .lineTo(armElbowX, armElbowY)
+      .lineTo(handX, handY)
+      .stroke({ color: 0xe2e8f0, width: 8, cap: 'round', join: 'round' });
+    g.circle(handX, handY, 5).fill({ color: 0xf5b887 }).stroke({ color: 0x090d16, width: 2 });
 
-    // Wide stout uncle face (flashes red/white briefly when hurt!)
+    // Side-profile uncle head (flashes red briefly when hurt!)
     const faceFill = this.workerHurtTimer > 0 ? 0xfca5a5 : 0xf5b887;
-    g.ellipse(ux, headY + 2, 19, 15)
+    g.ellipse(ux + dir * 2, headY + 1, 15, 13)
       .fill({ color: faceFill })
       .stroke({ color: 0x090d16, width: 2.4 });
-
-    // Fierce thick eyebrows & dark eyes
-    g.ellipse(ux - 7.5, headY + 1, 4.2, 3.2).fill({ color: 0x0f172a });
-    g.ellipse(ux + 7.5, headY + 1, 4.2, 3.2).fill({ color: 0x0f172a });
-    g.circle(ux - 6.5, headY, 1.1).fill({ color: 0xffffff });
-    g.circle(ux + 8.5, headY, 1.1).fill({ color: 0xffffff });
-    g.moveTo(ux - 13, headY - 4).lineTo(ux - 3, headY - 2).stroke({ color: 0x1e293b, width: 3.2, cap: 'round' });
-    g.moveTo(ux + 13, headY - 4).lineTo(ux + 3, headY - 2).stroke({ color: 0x1e293b, width: 3.2, cap: 'round' });
-
-    // Uncle mustache & gritty stern mouth (shouting open mouth on Uppercut!)
+    // Side nose bump facing dir
+    g.circle(ux + dir * 16, headY + 2, 4).fill({ color: faceFill }).stroke({ color: 0x090d16, width: 2 });
+    // Back-side ear
+    g.circle(ux - dir * 9, headY + 2, 4).fill({ color: 0xe59f6d }).stroke({ color: 0x090d16, width: 1.8 });
+    // Fierce side eye & thick eyebrow
+    g.ellipse(ux + dir * 9, headY - 1, 3.2, 2.6).fill({ color: 0x0f172a });
+    g.circle(ux + dir * 10, headY - 2, 1).fill({ color: 0xffffff });
+    g.moveTo(ux + dir * 4, headY - 5)
+      .lineTo(ux + dir * 14, headY - 3.5)
+      .stroke({ color: 0x1e293b, width: 3, cap: 'round' });
+    // Bushy side mustache / shout mouth on Uppercut
     if (isSmashing) {
-      g.ellipse(ux, headY + 9, 6.5, 4).fill({ color: 0x7f1d1d }).stroke({ color: 0x090d16, width: 1.8 });
+      g.ellipse(ux + dir * 10, headY + 7, 4.5, 3.5).fill({ color: 0x7f1d1d }).stroke({ color: 0x090d16, width: 1.6 });
     } else {
-      g.moveTo(ux - 11, headY + 8)
-        .quadraticCurveTo(ux, headY + 5, ux + 11, headY + 8)
+      g.moveTo(ux + dir * 4, headY + 6.5)
+        .lineTo(ux + dir * 15, headY + 7.5)
         .stroke({ color: 0x3f2314, width: 3.2, cap: 'round' });
     }
 
-    // Yellow Safety Hardhat on top of his head!
-    g.arc(ux, headY - 6, 19, Math.PI, 0)
+    // Side-profile Yellow Safety Hardhat with forward-pointing visor brim!
+    g.arc(ux + dir * 1, headY - 5, 16, Math.PI, 0)
       .closePath()
       .fill({ color: 0xfacc15 })
       .stroke({ color: 0x090d16, width: 2.4 });
-    // Center hardhat ridge
-    g.rect(ux - 4, headY - 25, 8, 12).fill({ color: 0xfef08a }).stroke({ color: 0x090d16, width: 1.5 });
-    // Hardhat visor brim
-    g.roundRect(ux - 23, headY - 9, 46, 5.5, 2)
+    g.rect(ux - 3, headY - 21, 7, 10).fill({ color: 0xfef08a }).stroke({ color: 0x090d16, width: 1.5 });
+    // Visor brim extending forward in facingDir
+    g.rect(ux + (dir > 0 ? -16 : -24), headY - 8, 40, 5)
       .fill({ color: 0xeab308 })
       .stroke({ color: 0x090d16, width: 2 });
 
