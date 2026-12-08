@@ -7,6 +7,7 @@ export type IconName =
   | 'uppercut'
   | 'skill'
   | 'pause'
+  | 'gear'
   | 'dev'
   | 'shield'
   | 'sound'
@@ -153,6 +154,34 @@ function drawIcon(ctx: CanvasRenderingContext2D, name: IconName): void {
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(12, 10, 8, 28);
       ctx.fillRect(28, 10, 8, 28);
+      break;
+    }
+    case 'gear': {
+      // Crisp 8-tooth industrial steel gear
+      ctx.save();
+      ctx.translate(24, 24);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 4);
+        ctx.fillRect(-4, -20, 8, 8);
+        ctx.strokeRect(-4, -20, 8, 8);
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
       break;
     }
     case 'dev': {

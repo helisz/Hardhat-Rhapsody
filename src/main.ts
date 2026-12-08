@@ -154,7 +154,7 @@ function applyStaticTranslations(): void {
   $('btn-controls-close').textContent = t('back');
   $('touch-hint').textContent = t('touchHint');
   $('smash-btn-title').innerHTML = `${iconImg('uppercut', 16)}${t('smashTitle')}`;
-  $('btn-pause').innerHTML = iconImg('pause', 16);
+  $('btn-pause').innerHTML = iconImg('gear', 16);
   $('btn-dev').innerHTML = iconImg('dev', 15);
   $('ui-pause-banner').textContent = t('pauseBanner');
   $('ui-pause-title').textContent = t('pauseTitle');
@@ -169,7 +169,7 @@ function applyStaticTranslations(): void {
   $('btn-pause-home').textContent = t('homeBtn');
   $('btn-lang-title').innerHTML = `${iconImg('globe', 14)}${getLang() === 'en' ? 'EN' : '中文'}`;
   $('btn-title-dev').innerHTML = iconImg('dev', 15);
-  $('btn-title-options').innerHTML = iconImg('sound', 15);
+  $('btn-title-options').innerHTML = iconImg('gear', 16);
   $('ui-ws-title').innerHTML = `${iconImg('wrench', 18)}${t('workshopTitle')}`;
   $('ui-ws-talents').textContent = t('talentsHeader');
   $('ui-ws-refines').textContent = t('rebarRefineHeader');
