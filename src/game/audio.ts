@@ -1,6 +1,9 @@
 import bgm1Url from '../resource/bgm1.mp3';
+import bgm2Url from '../resource/bgm2.mp3';
 import bgm3Url from '../resource/bgm3.mp3';
 import boss1Url from '../resource/boss1.mp3';
+
+const GAMEPLAY_TRACKS = [bgm1Url, bgm2Url, bgm3Url];
 
 type BgmMode = 'none' | 'gameplay' | 'boss';
 
@@ -48,7 +51,7 @@ class SoundEngine {
       }
       return;
     }
-    const url = Math.random() < 0.5 ? bgm1Url : bgm3Url;
+    const url = GAMEPLAY_TRACKS[Math.floor(Math.random() * GAMEPLAY_TRACKS.length)];
     this.startTrack(url, 'gameplay');
   }
 

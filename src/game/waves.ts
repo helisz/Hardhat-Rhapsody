@@ -30,27 +30,74 @@ function rowToY(row: number): number {
 }
 
 function pickBrickShape(type: BrickType, _col: number, _row: number): BrickShape {
-  if (type === 'pillar' || type === 'steel' || type === 'mixer') return 'bevel';
+  if (type === 'pillar' || type === 'steel' || type === 'titanium' || type === 'diamond' || type === 'mixer') {
+    return 'bevel';
+  }
   return 'rect';
 }
 
+function pickTierBrick(wave: number, tier: 'light' | 'mid' | 'heavy'): BrickType {
+  if (wave <= 1) {
+    if (tier === 'light') return Math.random() < 0.5 ? 'dirt' : 'wood';
+    if (tier === 'mid') return 'red';
+    return 'cement';
+  }
+  if (wave <= 3) {
+    if (tier === 'light') return Math.random() < 0.45 ? 'wood' : 'red';
+    if (tier === 'mid') return 'cement';
+    return 'rebar_concrete';
+  }
+  if (wave <= 6) {
+    if (tier === 'light') return 'red';
+    if (tier === 'mid') return Math.random() < 0.5 ? 'cement' : 'rebar_concrete';
+    return 'steel';
+  }
+  if (wave <= 9) {
+    if (tier === 'light') return 'rebar_concrete';
+    if (tier === 'mid') return 'steel';
+    return 'titanium';
+  }
+  // Wave 10+: late-game titanium & diamond bricks!
+  if (tier === 'light') return 'steel';
+  if (tier === 'mid') return 'titanium';
+  return 'diamond';
+}
+
 export function createBrick(type: BrickType, col: number, row: number, wave: number, spanCols = 1): Brick {
-  // Smooth per-wave HP curve: meaty early game, reasonable late-game scaling
-  const scale = 1 + (wave - 1) * 0.28 + Math.max(0, wave - 5) * 0.12;
+  // Smooth per-wave HP curve across the 8 material tiers
+  const scale = 1 + (wave - 1) * 0.24 + Math.max(0, wave - 5) * 0.1;
   let hp = 3;
   let armor = 0;
   let indestructible = false;
 
   switch (type) {
+    case 'dirt':
+      hp = Math.max(2, Math.round(2 * scale));
+      break;
+    case 'wood':
+      hp = Math.round(2.6 * scale);
+      break;
     case 'red':
-      hp = Math.round(3 * scale);
+      hp = Math.round(3.4 * scale);
       break;
     case 'cement':
-      hp = Math.round(6 * scale);
+      hp = Math.round(5.5 * scale);
+      break;
+    case 'rebar_concrete':
+      hp = Math.round(7.5 * scale);
+      armor = 0.5;
       break;
     case 'steel':
-      hp = Math.round(9 * scale);
+      hp = Math.round(9.5 * scale);
       armor = 1;
+      break;
+    case 'titanium':
+      hp = Math.round(12 * scale);
+      armor = 1.5;
+      break;
+    case 'diamond':
+      hp = Math.round(16 * scale);
+      armor = 2;
       break;
     case 'gas':
       hp = Math.max(2, Math.round(2 * (1 + (wave - 1) * 0.14)));
@@ -429,23 +476,23 @@ export function generateWave(wave: number): WaveSpawnResult {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (r === rows - 1 && (c === 0 || c === GRID_COLS - 1)) continue;
-        // Place extra-long 2-col steel/cement girders on select rows
+        // Place extra-long 2-col girders on select rows using wave-appropriate material
         if (r === 0 && (c === 1 || c === 5)) {
-          bricks.push(createBrick('steel', c, r, wave, 2));
+          bricks.push(createBrick(pickTierBrick(wave, 'heavy'), c, r, wave, 2));
           c += 1;
           continue;
         }
         if (r === 2 && c === 3) {
-          bricks.push(createBrick('cement', c, r, wave, 2));
+          bricks.push(createBrick(pickTierBrick(wave, 'mid'), c, r, wave, 2));
           c += 1;
           continue;
         }
-        let type: BrickType = 'red';
+        let type: BrickType = pickTierBrick(wave, r < 2 ? 'mid' : 'light');
         const roll = Math.random();
         if (roll < (affix.id === 'flammable' ? 0.22 : 0.12)) type = 'gas';
         else if (roll < 0.23) type = 'electric';
         else if (roll < 0.30) type = 'oil';
-        else if (roll < 0.45 && r < 2) type = 'cement';
+        else if (roll < 0.45 && r < 2) type = pickTierBrick(wave, 'heavy');
         else if (roll < 0.50 && wave >= 2) type = 'supply';
         bricks.push(createBrick(type, c, r, wave));
       }
@@ -459,11 +506,11 @@ export function generateWave(wave: number): WaveSpawnResult {
         if (r === 4 && (c === 3 || c === 4)) continue; // slight entrance
         let type: BrickType = 'red';
         if (isBorder) {
-          type = (r + c) % 2 === 0 ? 'cement' : 'steel';
+          type = (r + c) % 2 === 0 ? pickTierBrick(wave, 'mid') : pickTierBrick(wave, 'heavy');
         } else {
           if ((r + c) % 3 === 0) type = 'gas';
           else if ((r + c) % 3 === 1) type = 'electric';
-          else type = 'red';
+          else type = pickTierBrick(wave, 'light');
         }
         bricks.push(createBrick(type, c, r, wave));
       }

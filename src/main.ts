@@ -12,7 +12,7 @@ import {
 } from './game/config';
 import { sound } from './game/audio';
 import { loadProgress, saveProgress } from './game/storage';
-import { GameEngine } from './game/GameEngine';
+import { GameEngine, type PickupKind } from './game/GameEngine';
 import type { HudSnapshot, MetaProgress, RebarId, UpgradeCard, WaveAffixId } from './game/types';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -478,9 +478,11 @@ function startGame(): void {
   engine.startNewRun(progress.selectedRebar);
 }
 
-// Pointer / Touch controls directly on playfield (Mobile-first!)
+// Pointer / Touch controls directly on playfield (Mobile 1:1 relative drag + Desktop mouse follow!)
 let activePointerId: number | null = null;
 let pointerStartY = 0;
+let dragStartFingerX = 0;
+let dragStartPaddleX = 0;
 let pointerSwipedUp = false;
 
 function clientXToLogicalX(clientX: number): number {
@@ -509,9 +511,10 @@ stageWrap.addEventListener('pointerdown', (e) => {
 
   activePointerId = e.pointerId;
   pointerStartY = e.clientY;
+  dragStartFingerX = clientXToLogicalX(e.clientX);
+  dragStartPaddleX = engine.getPaddleX();
   pointerSwipedUp = false;
   stageWrap.setPointerCapture(e.pointerId);
-  engine.setPointerTargetX(clientXToLogicalX(e.clientX));
 });
 
 stageWrap.addEventListener('pointermove', (e) => {
@@ -521,7 +524,8 @@ stageWrap.addEventListener('pointermove', (e) => {
   }
 
   if (activePointerId !== e.pointerId) return;
-  engine.setPointerTargetX(clientXToLogicalX(e.clientX));
+  const deltaX = clientXToLogicalX(e.clientX) - dragStartFingerX;
+  engine.setPointerTargetX(dragStartPaddleX + deltaX);
 
   // Swipe-up gesture triggers Uppercut Smash on mobile!
   if (!pointerSwipedUp && pointerStartY - e.clientY > 42) {
@@ -772,8 +776,15 @@ $('dev-fill-energy').addEventListener('click', () => {
   engine.devFillSkillEnergy();
 });
 $('dev-spawn-capsule').addEventListener('click', () => {
-  engine.devSpawnCapsule();
+  engine.devSpawnPickup();
   closeDevMenu();
+});
+document.querySelectorAll<HTMLButtonElement>('[data-pickup]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const kind = btn.dataset.pickup as PickupKind;
+    engine.devSpawnPickup(kind);
+    closeDevMenu();
+  });
 });
 $('dev-clear-wave').addEventListener('click', () => {
   screenDev.classList.add('hidden');

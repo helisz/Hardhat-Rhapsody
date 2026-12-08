@@ -77,12 +77,14 @@ interface ShockwaveRing {
   maxLife: number;
 }
 
+export type PickupKind = 'scrap' | 'hp' | 'bomb' | 'multiball' | 'fireball' | 'expand' | 'energy';
+
 interface PickupItem {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  kind: 'scrap' | 'multiball' | 'overdrive';
+  kind: PickupKind;
 }
 
 export interface EngineCallbacks {
@@ -186,6 +188,8 @@ export class GameEngine {
   private ballPierceLeft = 0;
   private ballElectricCharged = false;
   private ballOverdriveTimer = 0;
+  private fireballTimer = 0;
+  private expandTimer = 0;
   private ballTrail: { x: number; y: number; smashed: boolean; electric: boolean }[] = [];
   private subBalls: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
 
@@ -274,6 +278,8 @@ export class GameEngine {
     this.bossesDefeatedRun = 0;
     this.combo = 0;
     this.skillEnergy = 25;
+    this.fireballTimer = 0;
+    this.expandTimer = 0;
     this.running = true;
     this.paused = false;
     this.clearVisualFX();
@@ -486,6 +492,10 @@ export class GameEngine {
     this.paddleTargetX = logicalX;
   }
 
+  public getPaddleX(): number {
+    return this.paddleX;
+  }
+
   public triggerUppercut(holding = false): void {
     sound.unlock();
     if (!this.running || this.paused) return;
@@ -510,6 +520,14 @@ export class GameEngine {
     this.smashLift = SMASH_LIFT_PX;
 
     const inWindow = this.isBallInSmashWindow();
+    const deflectedCount = this.deflectBossBulletsWithUppercut();
+    if (deflectedCount > 0) {
+      sound.smash();
+      this.triggerShake(6.5, 0.18);
+      this.spawnShockwave(this.paddleX, PADDLE_Y - 24, 90, 0x38bdf8);
+      this.spawnFloatingText(this.paddleX, PADDLE_Y - 62, `⚡ 反打弹幕 x${deflectedCount}!`, '#38bdf8');
+    }
+
     if (inWindow) {
       // SUCCESSFUL UPPERCUT SMASH!
       const speed = Math.min(
@@ -567,14 +585,21 @@ export class GameEngine {
     this.magnetHoldTimer = 0;
   }
 
-  public devSpawnCapsule(): void {
+  private getActiveRebarHalfW(): number {
+    const base = REBAR_CONFIGS[this.rebarId].width / 2;
+    return this.expandTimer > 0 ? base * 1.35 : base;
+  }
+
+  public devSpawnPickup(kind?: PickupKind): void {
     if (!this.running) return;
+    const pool: PickupKind[] = ['hp', 'bomb', 'multiball', 'fireball', 'expand', 'energy'];
+    const chosen = kind ?? pool[Math.floor(Math.random() * pool.length)];
     this.pickups.push({
       x: this.paddleX,
-      y: PLAYFIELD_TOP + 140,
-      vx: (Math.random() - 0.5) * 40,
-      vy: 140,
-      kind: Math.random() < 0.5 ? 'multiball' : 'overdrive',
+      y: PLAYFIELD_TOP + 130,
+      vx: (Math.random() - 0.5) * 30,
+      vy: 130,
+      kind: chosen,
     });
   }
 
@@ -790,10 +815,38 @@ export class GameEngine {
     }
   }
 
+  private deflectBossBulletsWithUppercut(): number {
+    const rebar = REBAR_CONFIGS[this.rebarId];
+    const halfW = this.getActiveRebarHalfW() + 22;
+    const windowPx = BASE_SMASH_WINDOW + rebar.smashWindowBonus + this.modifiers.smashWindowBonus + 28;
+    let count = 0;
+
+    for (const h of this.hazards) {
+      if (h.reflected) continue;
+      const distY = PADDLE_Y - (h.y + h.radius);
+      if (Math.abs(h.x - this.paddleX) <= halfW && distY >= -24 && distY <= windowPx) {
+        const target =
+          this.boss?.parts.find((p) => !p.destroyed && !p.invulnerable) ?? this.boss?.parts[0];
+        const dx = (target ? target.x : LOGICAL_WIDTH / 2) - h.x;
+        const dy = (target ? target.y : PLAYFIELD_TOP + 100) - h.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        h.reflected = true;
+        h.gravity = 0;
+        h.vx = (dx / len) * 620;
+        h.vy = (dy / len) * 620;
+        this.score += 200;
+        this.addSkillEnergy(8);
+        this.spawnParticles(h.x, h.y, 10, 0xfde047, 220);
+        count++;
+      }
+    }
+    return count;
+  }
+
   private isBallInSmashWindow(): boolean {
     if (!this.ballLaunched || this.ballVy <= 0) return false;
     const rebar = REBAR_CONFIGS[this.rebarId];
-    const halfW = rebar.width / 2 + 18;
+    const halfW = this.getActiveRebarHalfW() + 18;
     if (Math.abs(this.ballX - this.paddleX) > halfW) return false;
     const windowPx = BASE_SMASH_WINDOW + rebar.smashWindowBonus + this.modifiers.smashWindowBonus;
     const distY = PADDLE_Y - (this.ballY + BALL_RADIUS);
@@ -959,6 +1012,12 @@ export class GameEngine {
     if (this.ballOverdriveTimer > 0) {
       this.ballOverdriveTimer = Math.max(0, this.ballOverdriveTimer - dt);
     }
+    if (this.fireballTimer > 0) {
+      this.fireballTimer = Math.max(0, this.fireballTimer - dt);
+    }
+    if (this.expandTimer > 0) {
+      this.expandTimer = Math.max(0, this.expandTimer - dt);
+    }
   }
 
   private updateBall(dt: number): void {
@@ -1034,9 +1093,6 @@ export class GameEngine {
         this.checkBossCollisions();
       }
 
-      // Destructible falling hazards collisions
-      this.checkHazardBallCollisions();
-
       // Ball fell below bottom
       if (this.ballY - BALL_RADIUS > LOGICAL_HEIGHT) {
         this.combo = 0;
@@ -1062,7 +1118,7 @@ export class GameEngine {
     if (this.ballVy <= 0) return;
 
     const rebar = REBAR_CONFIGS[this.rebarId];
-    const halfW = rebar.width / 2;
+    const halfW = this.getActiveRebarHalfW();
     const dx = this.ballX - this.paddleX;
     if (Math.abs(dx) > halfW + BALL_RADIUS) return;
 
@@ -1126,8 +1182,8 @@ export class GameEngine {
       const distSq = dx * dx + dy * dy;
 
       if (distSq <= BALL_RADIUS * BALL_RADIUS) {
-        const isSmash = this.ballSmashed || this.ballOverdriveTimer > 0;
-        const canPierce = !b.indestructible && this.ballPierceLeft > 0;
+        const isSmash = this.ballSmashed || this.ballOverdriveTimer > 0 || this.fireballTimer > 0;
+        const canPierce = !b.indestructible && (this.ballPierceLeft > 0 || this.fireballTimer > 0);
 
         if (!canPierce) {
           // Reflect ball
@@ -1249,14 +1305,20 @@ export class GameEngine {
 
     this.combo += 1;
     this.bricksBrokenRun += 1;
-    // Physical pickup drops: scrap nugget or powerup capsule from supply/lucky breaks
-    if (b.type === 'supply' || Math.random() < 0.14) {
+    // Physical pickup drops: rich arcade powerups & scrap nuggets!
+    if (b.type === 'supply' || b.type === 'diamond' || Math.random() < 0.16) {
+      const roll = Math.random();
+      let kind: PickupKind = 'scrap';
+      if (b.type === 'supply' || roll < 0.42) {
+        const powerups: PickupKind[] = ['hp', 'bomb', 'multiball', 'fireball', 'expand', 'energy'];
+        kind = powerups[Math.floor(Math.random() * powerups.length)];
+      }
       this.pickups.push({
         x: b.x,
         y: b.y,
-        vx: (Math.random() - 0.5) * 60,
-        vy: -70,
-        kind: b.type === 'supply' ? (Math.random() < 0.55 ? 'multiball' : 'overdrive') : 'scrap',
+        vx: (Math.random() - 0.5) * 55,
+        vy: -65,
+        kind,
       });
     }
     if (this.combo === 5) {
@@ -1630,29 +1692,97 @@ export class GameEngine {
 
       boss.attackTimer -= dt;
       if (boss.attackTimer <= 0) {
-        boss.attackTimer = boss.phase === 3 ? 2.0 : boss.phase === 2 ? 2.6 : 3.0;
+        boss.attackTimer = boss.phase === 3 ? 1.75 : boss.phase === 2 ? 2.3 : 2.7;
         if (boss.kind === 'pile_driver') {
           boss.lungeTimer = 0.85;
           this.triggerShake(8, 0.22);
           this.spawnShockwave(core.x, core.y + 70, 150, 0xf97316);
-        } else if (boss.phase === 1) {
-          boss.lungeSide = boss.lungeSide === 'left' ? 'right' : 'left';
-          boss.lungeTimer = 0.9;
-        }
-        // Drop falling rock debris (destructible & reflectable by ball!)
-        const rockCount = boss.kind === 'pile_driver' ? (boss.phase === 3 ? 4 : 3) : boss.phase === 3 ? 3 : 2;
-        for (let i = 0; i < rockCount; i++) {
-          this.hazards.push({
-            id: this.nextHazardId++,
-            x: PLAYFIELD_LEFT + 60 + Math.random() * (PLAYFIELD_WIDTH - 120),
-            y: PLAYFIELD_TOP + 150,
-            vx: (Math.random() - 0.5) * 45,
-            vy: 175 + boss.phase * 35,
-            radius: 15,
-            hp: 1,
-            kind: 'rock',
-            destructible: true,
-          });
+          // Side cylinders fire high-pressure steam orbs; main hammer bursts 5-way quake shards!
+          for (const cyl of [left, right]) {
+            if (!cyl.destroyed) {
+              this.spawnParticles(cyl.x, cyl.y + cyl.h / 2, 6, 0x93c5fd, 120);
+              this.hazards.push({
+                id: this.nextHazardId++,
+                x: cyl.x,
+                y: cyl.y + cyl.h / 2 + 4,
+                vx: (this.paddleX - cyl.x) * 0.22,
+                vy: 235 + boss.phase * 25,
+                radius: 7,
+                hp: 1,
+                kind: 'steam_orb',
+                color: 0x38bdf8,
+                coreColor: 0xe0f2fe,
+                destructible: true,
+              });
+            }
+          }
+          const fanCount = boss.phase === 3 ? 5 : 3;
+          for (let i = 0; i < fanCount; i++) {
+            const spread = (i - (fanCount - 1) / 2) * 0.28;
+            const spd = 220 + boss.phase * 22;
+            this.hazards.push({
+              id: this.nextHazardId++,
+              x: core.x,
+              y: core.y + core.h / 2 + 8,
+              vx: Math.sin(spread) * spd,
+              vy: Math.cos(spread) * spd,
+              radius: 7.5,
+              hp: 1,
+              kind: 'quake_shard',
+              color: 0xef4444,
+              coreColor: 0xfef08a,
+              destructible: true,
+            });
+          }
+        } else {
+          // Shield Tunneler: drills fire twin angled drill shards; exposed core fires aimed magma sparks!
+          if (boss.phase === 1) {
+            boss.lungeSide = boss.lungeSide === 'left' ? 'right' : 'left';
+            boss.lungeTimer = 0.9;
+            for (const drill of [left, right]) {
+              if (drill.destroyed) continue;
+              this.spawnParticles(drill.x, drill.y + drill.h / 2, 5, 0xf59e0b, 110);
+              for (const offset of [-0.16, 0.16]) {
+                this.hazards.push({
+                  id: this.nextHazardId++,
+                  x: drill.x,
+                  y: drill.y + drill.h / 2 + 4,
+                  vx: Math.sin(offset) * 230,
+                  vy: Math.cos(offset) * 230,
+                  radius: 6.5,
+                  hp: 1,
+                  kind: 'drill_shard',
+                  color: 0xf59e0b,
+                  coreColor: 0xfef3c7,
+                  destructible: true,
+                });
+              }
+            }
+          } else {
+            // Core exposed: aimed magma spark burst!
+            const dx = this.paddleX - core.x;
+            const dy = PADDLE_Y - core.y;
+            const baseAng = Math.atan2(dy, dx);
+            const shots = boss.phase === 3 ? 3 : 2;
+            this.spawnParticles(core.x, core.y + core.h / 2, 8, 0xf97316, 150);
+            for (let i = 0; i < shots; i++) {
+              const ang = baseAng + (i - (shots - 1) / 2) * 0.22;
+              const spd = 250 + boss.phase * 25;
+              this.hazards.push({
+                id: this.nextHazardId++,
+                x: core.x,
+                y: core.y + core.h / 2,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                radius: 7,
+                hp: 1,
+                kind: 'magma_spark',
+                color: 0xf97316,
+                coreColor: 0xfef08a,
+                destructible: true,
+              });
+            }
+          }
         }
       }
     } else if (boss.kind === 'crane_lord') {
@@ -1677,18 +1807,45 @@ export class GameEngine {
 
       boss.attackTimer -= dt;
       if (boss.attackTimer <= 0) {
-        boss.attackTimer = boss.phase === 3 ? 2.2 : 3.2;
-        this.hazards.push({
-          id: this.nextHazardId++,
-          x: boss.x + (Math.random() - 0.5) * 280,
-          y: boss.y + 90,
-          vx: (Math.random() - 0.5) * 60,
-          vy: 195,
-          radius: 16,
-          hp: 1,
-          kind: 'rock',
-          destructible: true,
-        });
+        boss.attackTimer = boss.phase === 3 ? 1.9 : 2.7;
+        // Swinging crates lob parabolic golden bolts!
+        for (const role of ['crate_left', 'crate_right'] as const) {
+          const crate = boss.parts.find((p) => p.role === role);
+          if (crate && !crate.destroyed) {
+            this.spawnParticles(crate.x, crate.y + crate.h / 2, 5, 0xfacc15, 100);
+            this.hazards.push({
+              id: this.nextHazardId++,
+              x: crate.x,
+              y: crate.y + crate.h / 2,
+              vx: (this.paddleX - crate.x) * 0.32,
+              vy: 90,
+              gravity: 210,
+              radius: 6.5,
+              hp: 1,
+              kind: 'crane_bolt',
+              color: 0xeab308,
+              coreColor: 0xfef9c3,
+              destructible: true,
+            });
+          }
+        }
+        // Main cockpit fires 3-way rivet fan!
+        for (let i = -1; i <= 1; i++) {
+          const ang = Math.PI / 2 + i * 0.3;
+          this.hazards.push({
+            id: this.nextHazardId++,
+            x: core.x,
+            y: core.y + core.h / 2,
+            vx: Math.cos(ang) * 240,
+            vy: Math.sin(ang) * 240,
+            radius: 6.5,
+            hp: 1,
+            kind: 'crane_rivet',
+            color: 0x38bdf8,
+            coreColor: 0xffffff,
+            destructible: true,
+          });
+        }
       }
     }
   }
@@ -1811,23 +1968,24 @@ export class GameEngine {
   }
 
   private updateHazards(dt: number): void {
-    const rebar = REBAR_CONFIGS[this.rebarId];
+    const halfW = this.getActiveRebarHalfW();
     for (let i = this.hazards.length - 1; i >= 0; i--) {
       const h = this.hazards[i];
+      if (h.gravity) h.vy += h.gravity * dt;
       h.x += h.vx * dt;
       h.y += h.vy * dt;
 
-      // Reflected rock flies back up to smash the Boss!
+      // Reflected bullet flies back up to counter-smash the Boss!
       if (h.reflected) {
         if (this.boss) {
           let hitBoss = false;
           for (const p of this.boss.parts) {
             if (p.destroyed || p.invulnerable) continue;
-            const py = p.y + p.lungeOffset;
+            const py = p.y + p.lungeOffset + this.bossSlideOffset;
             if (Math.abs(h.x - p.x) <= p.w / 2 + h.radius && Math.abs(h.y - py) <= p.h / 2 + h.radius) {
-              this.damageBossPart(p, 5 + this.modifiers.damageBonus, true);
+              this.damageBossPart(p, 6 + this.modifiers.damageBonus, true);
               this.spawnShockwave(h.x, h.y, 70, 0xfde047);
-              this.spawnFloatingText(h.x, h.y, '💥 落石反杀！', '#fde047');
+              this.spawnFloatingText(h.x, h.y, '💥 弹幕反杀！', '#fde047');
               hitBoss = true;
               break;
             }
@@ -1843,96 +2001,102 @@ export class GameEngine {
         continue;
       }
 
-      // Hit paddle / player
+      // Hit paddle / worker
       if (
-        h.y + h.radius >= PADDLE_Y - 12 &&
+        h.y + h.radius >= PADDLE_Y - 10 &&
         h.y - h.radius <= PADDLE_Y + 26 &&
-        Math.abs(h.x - this.paddleX) <= rebar.width / 2 + h.radius * 0.6
+        Math.abs(h.x - this.paddleX) <= halfW + h.radius * 0.5
       ) {
         this.hazards.splice(i, 1);
-        this.spawnParticles(h.x, h.y, 12, 0xef4444, 220);
-        this.takePlayerDamage(1, '被落石砸中!');
+        this.spawnParticles(h.x, h.y, 10, 0xef4444, 200);
+        this.takePlayerDamage(1, '被Boss弹幕击中!');
         continue;
       }
 
-      if (h.y > LOGICAL_HEIGHT + 30) {
+      if (h.y > LOGICAL_HEIGHT + 30 || h.x < PLAYFIELD_LEFT - 20 || h.x > PLAYFIELD_RIGHT + 20) {
         this.hazards.splice(i, 1);
       }
     }
   }
 
   private updatePickups(dt: number): void {
-    const rebar = REBAR_CONFIGS[this.rebarId];
+    const halfW = this.getActiveRebarHalfW();
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const p = this.pickups[i];
-      p.vy += 260 * dt;
+      p.vy += 240 * dt;
       // Magnetic pull when near the rebar!
       const dx = this.paddleX - p.x;
       const dy = PADDLE_Y - p.y;
       const dist = Math.hypot(dx, dy);
-      if (dist < 135) {
-        p.vx += (dx / Math.max(1, dist)) * 900 * dt;
-        p.vy += (dy / Math.max(1, dist)) * 900 * dt;
+      if (dist < 130) {
+        p.vx += (dx / Math.max(1, dist)) * 880 * dt;
+        p.vy += (dy / Math.max(1, dist)) * 880 * dt;
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      if (dist < rebar.width * 0.55 + 16 && Math.abs(p.y - PADDLE_Y) < 30) {
+      if (Math.abs(p.x - this.paddleX) < halfW + 18 && Math.abs(p.y - PADDLE_Y) < 30) {
         this.pickups.splice(i, 1);
         sound.cardPick();
-        if (p.kind === 'scrap') {
-          this.scrapEarned += 5;
-          this.score += 120;
-          this.spawnFloatingText(p.x, PADDLE_Y - 26, '+5 废铁', '#fbbf24');
-        } else if (p.kind === 'multiball') {
-          this.subBalls.push({
-            x: this.paddleX,
-            y: PADDLE_Y - 24,
-            vx: (Math.random() - 0.5) * 320,
-            vy: -BASE_BALL_SPEED,
-            life: 8.0,
-          });
-          this.spawnFloatingText(p.x, PADDLE_Y - 26, '💊 多球胶囊！', '#4ade80');
-        } else if (p.kind === 'overdrive') {
-          this.ballOverdriveTimer = Math.max(this.ballOverdriveTimer, 4.5);
-          this.addSkillEnergy(18);
-          this.spawnFloatingText(p.x, PADDLE_Y - 26, '💊 超载胶囊！', '#38bdf8');
+        switch (p.kind) {
+          case 'scrap':
+            this.scrapEarned += 6;
+            this.score += 120;
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, '+6 废铁', '#fbbf24');
+            break;
+          case 'hp':
+            if (!this.infiniteHp && this.hp < this.maxHp) {
+              this.hp = Math.min(this.maxHp, this.hp + 1);
+              this.spawnFloatingText(p.x, PADDLE_Y - 26, '❤️ HP +1!', '#4ade80');
+            } else {
+              this.score += 350;
+              this.addSkillEnergy(15);
+              this.spawnFloatingText(p.x, PADDLE_Y - 26, '❤️ 满血奖励 +350', '#4ade80');
+            }
+            break;
+          case 'bomb': {
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, '💣 定向爆破！', '#f97316');
+            const lowest = [...this.bricks]
+              .filter((b) => !b.indestructible)
+              .sort((a, b) => b.y - a.y)
+              .slice(0, 2);
+            for (const target of lowest) {
+              this.triggerExplosion(target.x, target.y, 0, 1.1);
+            }
+            break;
+          }
+          case 'multiball':
+            for (const spread of [-0.32, 0.32]) {
+              const baseAng = this.ballLaunched ? Math.atan2(this.ballVy, this.ballVx) : -Math.PI / 2;
+              const ang = baseAng + spread;
+              this.subBalls.push({
+                x: this.ballX,
+                y: this.ballY,
+                vx: Math.cos(ang) * BASE_BALL_SPEED * 1.05,
+                vy: Math.sin(ang) * BASE_BALL_SPEED * 1.05,
+                life: 8.5,
+              });
+            }
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, '☄️ 三重分裂！', '#fde047');
+            break;
+          case 'fireball':
+            this.fireballTimer = 6.0;
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, '🔥 烈焰贯穿 6s！', '#fb923c');
+            break;
+          case 'expand':
+            this.expandTimer = 8.0;
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, '📏 钢筋加长 8s！', '#38bdf8');
+            break;
+          case 'energy':
+            this.addSkillEnergy(35);
+            this.spawnFloatingText(p.x, PADDLE_Y - 26, '⚡ 战技 +35%！', '#38bdf8');
+            break;
         }
         continue;
       }
 
       if (p.y > LOGICAL_HEIGHT + 24) {
         this.pickups.splice(i, 1);
-      }
-    }
-  }
-
-  private checkHazardBallCollisions(): void {
-    for (let i = this.hazards.length - 1; i >= 0; i--) {
-      const h = this.hazards[i];
-      if (!h.destructible || h.reflected) continue;
-      if (Math.hypot(this.ballX - h.x, this.ballY - h.y) <= BALL_RADIUS + h.radius) {
-        // Reflect rock toward Boss if Boss is active, otherwise shatter!
-        if (this.boss) {
-          const target = this.boss.parts.find((p) => !p.destroyed && !p.invulnerable) ?? this.boss.parts[0];
-          const dx = (target ? target.x : LOGICAL_WIDTH / 2) - h.x;
-          const dy = (target ? target.y : PLAYFIELD_TOP + 100) - h.y;
-          const len = Math.max(1, Math.hypot(dx, dy));
-          h.reflected = true;
-          h.vx = (dx / len) * 560;
-          h.vy = (dy / len) * 560;
-          this.score += 180;
-          this.addSkillEnergy(8);
-          sound.smash();
-          this.spawnParticles(h.x, h.y, 12, 0xfde047, 240);
-          this.spawnFloatingText(h.x, h.y, '☄️ 反弹碎石!', '#fde047');
-        } else {
-          this.hazards.splice(i, 1);
-          this.score += 150;
-          this.addSkillEnergy(6);
-          sound.brickBreak();
-          this.spawnParticles(h.x, h.y, 12, 0xfbbf24, 240);
-        }
       }
     }
   }
@@ -2310,12 +2474,22 @@ export class GameEngine {
 
   private getBrickColor(type: Brick['type']): number {
     switch (type) {
+      case 'dirt':
+        return 0x7c5333;
+      case 'wood':
+        return 0xa46936;
       case 'red':
-        return 0xd9483b;
+        return 0xc84336;
       case 'cement':
-        return 0x94a3b8;
+        return 0x8b95a5;
+      case 'rebar_concrete':
+        return 0x64748b;
       case 'steel':
         return 0x475569;
+      case 'titanium':
+        return 0x3b6e8c;
+      case 'diamond':
+        return 0x38bdf8;
       case 'gas':
         return 0xf97316;
       case 'electric':
@@ -2450,7 +2624,45 @@ export class GameEngine {
       }
 
       // Top highlight strip
-      g.roundRect(x + 5, y + 3, b.w - 10, 4, 2).fill({ color: 0xffffff, alpha: 0.16 });
+      g.rect(x + 3, y + 2, b.w - 6, 3).fill({ color: 0xffffff, alpha: 0.18 });
+
+      // Material-specific procedural surface textures (8 industrial tiers!)
+      if (b.type === 'dirt') {
+        g.circle(x + 12, y + 10, 2).fill({ color: 0x4b2e19, alpha: 0.65 });
+        g.circle(x + b.w - 14, y + 12, 2.5).fill({ color: 0x5c3a21, alpha: 0.6 });
+        g.circle(b.x, y + 9, 1.8).fill({ color: 0x9c6d48, alpha: 0.5 });
+      } else if (b.type === 'wood') {
+        g.moveTo(x + 4, y + 11).lineTo(x + b.w - 4, y + 11).stroke({ color: 0x6b3f1d, width: 1.5, alpha: 0.55 });
+        g.moveTo(x + 4, y + 20).lineTo(x + b.w - 4, y + 20).stroke({ color: 0x6b3f1d, width: 1.5, alpha: 0.45 });
+        g.moveTo(x + 6, y + 5).lineTo(x + b.w - 6, y + b.h - 5).stroke({ color: 0x784421, width: 1.5, alpha: 0.35 });
+      } else if (b.type === 'red') {
+        g.moveTo(x + 2, b.y).lineTo(x + b.w - 2, b.y).stroke({ color: 0x7f1d1d, width: 1.2, alpha: 0.45 });
+        g.moveTo(b.x, y + 2).lineTo(b.x, b.y).stroke({ color: 0x7f1d1d, width: 1.2, alpha: 0.45 });
+      } else if (b.type === 'cement') {
+        g.rect(x + 8, y + 8, 5, 3).fill({ color: 0xcbd5e1, alpha: 0.3 });
+        g.rect(x + b.w - 15, y + 12, 6, 3).fill({ color: 0x475569, alpha: 0.35 });
+      } else if (b.type === 'rebar_concrete') {
+        // Exposed rebar cross-grid!
+        g.moveTo(x + 6, y + 10).lineTo(x + b.w - 6, y + 10).stroke({ color: 0xf59e0b, width: 2, alpha: 0.55 });
+        g.moveTo(x + 14, y + 4).lineTo(x + 14, y + 18).stroke({ color: 0xf59e0b, width: 1.5, alpha: 0.45 });
+        g.moveTo(x + b.w - 14, y + 4).lineTo(x + b.w - 14, y + 18).stroke({ color: 0xf59e0b, width: 1.5, alpha: 0.45 });
+      } else if (b.type === 'steel') {
+        g.circle(x + 7, y + 7, 1.8).fill({ color: 0xe2e8f0, alpha: 0.75 });
+        g.circle(x + b.w - 7, y + 7, 1.8).fill({ color: 0xe2e8f0, alpha: 0.75 });
+      } else if (b.type === 'titanium') {
+        // Brushed titanium diagonal sheen
+        g.moveTo(x + 8, y + 4).lineTo(x + 20, y + 18).stroke({ color: 0xbae6fd, width: 2.5, alpha: 0.35 });
+        g.moveTo(x + b.w - 20, y + 4).lineTo(x + b.w - 8, y + 18).stroke({ color: 0xbae6fd, width: 2.5, alpha: 0.35 });
+      } else if (b.type === 'diamond') {
+        // Faceted crystal diamond glint
+        g.moveTo(b.x, y + 3)
+          .lineTo(b.x + 12, y + 13)
+          .lineTo(b.x, y + 23)
+          .lineTo(b.x - 12, y + 13)
+          .closePath()
+          .fill({ color: 0xe0f2fe, alpha: 0.45 })
+          .stroke({ color: 0xffffff, width: 1.2, alpha: 0.8 });
+      }
 
       // Damage crack lines when brick is wounded
       if (!b.indestructible && b.hp < b.maxHp) {
@@ -2460,36 +2672,36 @@ export class GameEngine {
           .stroke({ color: 0x0f172a, width: 2, alpha: 0.65 });
       }
 
-      // Type badge / detail
+      // Type badge / detail (positioned slightly upper so bottom HP number stays crystal clear)
       if (b.type === 'gas') {
         const pulse = b.hp <= 1 ? 0.55 + Math.sin(this.elapsed * 22) * 0.4 : 0.9;
-        g.circle(b.x, b.y, b.hp <= 1 ? 10 : 8).fill({ color: b.hp <= 1 ? 0xfef08a : 0xfde047, alpha: pulse });
+        g.circle(b.x, b.y - 4, b.hp <= 1 ? 8 : 6.5).fill({ color: b.hp <= 1 ? 0xfef08a : 0xfde047, alpha: pulse });
       } else if (b.type === 'electric') {
-        g.moveTo(b.x + 3, b.y - 9)
-          .lineTo(b.x - 4, b.y + 1)
-          .lineTo(b.x + 1, b.y + 1)
-          .lineTo(b.x - 3, b.y + 10)
-          .stroke({ color: 0xfef08a, width: 2.5 });
+        g.moveTo(b.x + 3, b.y - 12)
+          .lineTo(b.x - 4, b.y - 4)
+          .lineTo(b.x + 1, b.y - 4)
+          .lineTo(b.x - 3, b.y + 4)
+          .stroke({ color: 0xfef08a, width: 2.2 });
       } else if (b.type === 'pillar') {
         g.moveTo(x + 6, y + 6).lineTo(x + b.w - 6, y + b.h - 6).stroke({ color: 0xfacc15, width: 2.5 });
         g.moveTo(x + b.w - 6, y + 6).lineTo(x + 6, y + b.h - 6).stroke({ color: 0xfacc15, width: 2.5 });
       } else if (b.type === 'supply') {
-        g.rect(b.x - 7, b.y - 2.5, 14, 5).fill({ color: 0xffffff });
-        g.rect(b.x - 2.5, b.y - 7, 5, 14).fill({ color: 0xffffff });
+        g.rect(b.x - 6, b.y - 6, 12, 4).fill({ color: 0xffffff });
+        g.rect(b.x - 2, b.y - 10, 4, 12).fill({ color: 0xffffff });
       }
 
-      // HP number label for multi-HP bricks
-      if (!b.indestructible && b.hp > 1) {
+      // HP number label positioned cleanly near the bottom of the brick
+      if (!b.indestructible && b.hp >= 1) {
         let label = this.brickTexts.get(b.id);
         if (!label) {
           label = new Text({
             text: '',
             style: {
-              fontFamily: 'system-ui, sans-serif',
-              fontSize: 13,
-              fontWeight: '800',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              fontSize: 11,
+              fontWeight: '900',
               fill: '#ffffff',
-              stroke: { color: '#0f172a', width: 3 },
+              stroke: { color: '#090d16', width: 3 },
             },
           });
           label.anchor.set(0.5);
@@ -2498,7 +2710,7 @@ export class GameEngine {
         }
         label.text = String(Math.ceil(b.hp));
         label.x = b.x + jx;
-        label.y = b.y;
+        label.y = b.y + b.h * 0.27;
       } else {
         const label = this.brickTexts.get(b.id);
         if (label) {
@@ -2587,19 +2799,66 @@ export class GameEngine {
   private renderHazards(): void {
     const g = this.hazardLayer;
     g.clear();
+    // Small, distinct Boss bullets with bright core & directional tail
     for (const h of this.hazards) {
-      g.circle(h.x, h.y, h.radius)
-        .fill({ color: h.reflected ? 0xfef08a : 0x78716c })
-        .stroke({ color: h.reflected ? 0xf97316 : 0xf97316, width: h.reflected ? 3.5 : 2.5 });
-      g.circle(h.x - 4, h.y - 4, 4).fill({ color: 0xffffff, alpha: 0.7 });
+      const outer = h.reflected ? 0xfef08a : h.color;
+      const inner = h.reflected ? 0xffffff : h.coreColor;
+      // Short velocity streak
+      const sp = Math.max(1, Math.hypot(h.vx, h.vy));
+      g.moveTo(h.x, h.y)
+        .lineTo(h.x - (h.vx / sp) * 14, h.y - (h.vy / sp) * 14)
+        .stroke({ color: outer, width: 3, alpha: 0.45 });
+
+      if (h.kind === 'drill_shard' || h.kind === 'quake_shard') {
+        // Sharp diamond shard bullet
+        g.moveTo(h.x, h.y - h.radius - 2)
+          .lineTo(h.x + h.radius, h.y)
+          .lineTo(h.x, h.y + h.radius + 2)
+          .lineTo(h.x - h.radius, h.y)
+          .closePath()
+          .fill({ color: outer })
+          .stroke({ color: inner, width: 1.5 });
+      } else if (h.kind === 'crane_bolt' || h.kind === 'crane_rivet') {
+        // Industrial hex/square bolt bullet
+        g.rect(h.x - h.radius, h.y - h.radius, h.radius * 2, h.radius * 2)
+          .fill({ color: outer })
+          .stroke({ color: inner, width: 1.8 });
+      } else {
+        // Glowing orb bullet (magma / steam)
+        g.circle(h.x, h.y, h.radius).fill({ color: outer }).stroke({ color: inner, width: 2 });
+        g.circle(h.x, h.y, h.radius * 0.45).fill({ color: inner });
+      }
     }
-    // Physical magnetic pickups (scrap nuggets & powerup capsules)
+
+    // Hard-edged metallic rectangular pickup capsules
     for (const p of this.pickups) {
       if (p.kind === 'scrap') {
-        g.circle(p.x, p.y, 7).fill({ color: 0xfacc15 }).stroke({ color: 0x0f172a, width: 2 });
+        g.rect(p.x - 5, p.y - 5, 10, 10).fill({ color: 0xfacc15 }).stroke({ color: 0x0f172a, width: 2 });
+        continue;
+      }
+      const colors: Record<Exclude<PickupKind, 'scrap'>, number> = {
+        hp: 0xef4444,
+        bomb: 0xf97316,
+        multiball: 0xfacc15,
+        fireball: 0xdc2626,
+        expand: 0x38bdf8,
+        energy: 0x22c55e,
+      };
+      const col = colors[p.kind];
+      g.rect(p.x - 13, p.y - 8, 26, 16).fill({ color: 0x0f172a }).stroke({ color: col, width: 2.5 });
+      g.rect(p.x - 10, p.y - 5, 20, 10).fill({ color: col, alpha: 0.85 });
+      // Crisp center emblem
+      if (p.kind === 'hp') {
+        g.rect(p.x - 4, p.y - 1.5, 8, 3).fill({ color: 0xffffff });
+        g.rect(p.x - 1.5, p.y - 4, 3, 8).fill({ color: 0xffffff });
+      } else if (p.kind === 'multiball') {
+        g.circle(p.x - 4, p.y, 2.3).fill({ color: 0x0f172a });
+        g.circle(p.x + 4, p.y, 2.3).fill({ color: 0x0f172a });
+        g.circle(p.x, p.y - 2, 2.3).fill({ color: 0x0f172a });
+      } else if (p.kind === 'expand') {
+        g.moveTo(p.x - 7, p.y).lineTo(p.x + 7, p.y).stroke({ color: 0xffffff, width: 2.5 });
       } else {
-        const col = p.kind === 'multiball' ? 0x22c55e : 0x38bdf8;
-        g.roundRect(p.x - 11, p.y - 7, 22, 14, 7).fill({ color: col }).stroke({ color: 0xffffff, width: 2 });
+        g.circle(p.x, p.y, 3).fill({ color: 0xffffff });
       }
     }
   }
@@ -2609,7 +2868,7 @@ export class GameEngine {
     g.clear();
 
     const rebar = REBAR_CONFIGS[this.rebarId];
-    const halfW = rebar.width / 2;
+    const halfW = this.getActiveRebarHalfW();
     const baseY = PADDLE_Y - this.smashLift;
     const inWindow = this.isBallInSmashWindow();
 
@@ -2726,11 +2985,12 @@ export class GameEngine {
 
     const g = this.ballLayer;
     g.clear();
-    const isHot = this.ballSmashed || this.ballOverdriveTimer > 0;
-    const fill = isHot ? 0xfef08a : this.ballElectricCharged ? 0x38bdf8 : skin.fill;
-    const ring = isHot ? 0xf97316 : this.ballElectricCharged ? 0x93c5fd : skin.ring;
+    const isFire = this.fireballTimer > 0;
+    const isHot = this.ballSmashed || this.ballOverdriveTimer > 0 || isFire;
+    const fill = isFire ? 0xf97316 : isHot ? 0xfef08a : this.ballElectricCharged ? 0x38bdf8 : skin.fill;
+    const ring = isFire ? 0xfef08a : isHot ? 0xf97316 : this.ballElectricCharged ? 0x93c5fd : skin.ring;
 
-    g.circle(this.ballX, this.ballY, BALL_RADIUS + (isHot ? 3 : 0))
+    g.circle(this.ballX, this.ballY, BALL_RADIUS + (isFire ? 5 : isHot ? 3 : 0))
       .fill({ color: fill })
       .stroke({ color: ring, width: 3 });
     g.circle(this.ballX - 3, this.ballY - 3, 3.5).fill({ color: 0xffffff, alpha: 0.85 });

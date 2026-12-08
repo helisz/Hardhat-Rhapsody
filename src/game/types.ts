@@ -29,9 +29,14 @@ export interface RebarConfig {
 }
 
 export type BrickType =
+  | 'dirt'
+  | 'wood'
   | 'red'
   | 'cement'
+  | 'rebar_concrete'
   | 'steel'
+  | 'titanium'
+  | 'diamond'
   | 'gas'
   | 'electric'
   | 'oil'
@@ -129,15 +134,26 @@ export interface AsphaltZone {
   burnTick?: number;
 }
 
+export type HazardBulletKind =
+  | 'drill_shard'
+  | 'magma_spark'
+  | 'crane_bolt'
+  | 'crane_rivet'
+  | 'steam_orb'
+  | 'quake_shard';
+
 export interface FallingHazard {
   id: number;
   x: number;
   y: number;
   vx: number;
   vy: number;
+  gravity?: number;
   radius: number;
   hp: number;
-  kind: 'rock' | 'bomb_crate';
+  kind: HazardBulletKind;
+  color: number;
+  coreColor: number;
   destructible: boolean;
   reflected?: boolean;
 }
