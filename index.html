@@ -94,9 +94,9 @@
 
         <!-- Title / Home Overlay (Centered Giant Logo over Live Skyline) -->
         <section id="screen-title" class="overlay-screen title-screen">
-          <div style="display: flex; gap: 6px; align-items: center">
-            <div id="ui-hazard-top" class="hazard-banner" style="flex: 1">⚠️ HARDHAT ZONE ⚠️</div>
-            <button id="btn-lang-title" class="icon-btn" style="height: auto; padding: 5px 8px">中文</button>
+          <div id="ui-hazard-top" class="hazard-banner">⚠️ HARDHAT ZONE · AUTHORIZED PERSONNEL ONLY ⚠️</div>
+          <div class="title-top-tools">
+            <button id="btn-lang-title" class="icon-btn lang-pill-btn">🌐 中文</button>
           </div>
 
           <div class="title-hero">
@@ -104,9 +104,8 @@
               <span id="ui-title-main" class="title-main">HARDHAT RHAPSODY</span>
               <span id="ui-title-sub" class="title-sub">TEMPERED REBAR</span>
             </h1>
-            <p id="ui-tagline" class="game-tagline"></p>
 
-            <div class="meta-bar" style="margin-top: calc(14 * var(--u))">
+            <div class="meta-bar" style="margin-top: calc(18 * var(--u))">
               <div class="meta-chip">🔩 <span id="ui-lbl-scrap">SCRAP</span> <strong id="meta-scrap">0</strong></div>
               <div class="meta-chip">📐 <span id="ui-lbl-bp">BP</span> <strong id="meta-bp">0</strong></div>
               <div class="meta-chip">🏆 <span id="ui-lbl-best">BEST</span> <strong id="meta-best-wave">1</strong></div>
@@ -115,14 +114,30 @@
 
           <div class="action-stack">
             <button id="btn-start" class="primary-btn start-hero-btn">🔨 START</button>
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
-              <button id="btn-workshop" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">🏗️ WORKSHOP</button>
-              <button id="btn-achievements" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">🏆 TROPHIES</button>
-              <button id="btn-stats" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 4px">📊 RECORDS</button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 7px">
+              <button id="btn-workshop" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 6px">🏗️ WORKSHOP</button>
+              <button id="btn-achievements" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 6px">🏆 TROPHIES</button>
+              <button id="btn-stats" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 6px">📊 RECORDS</button>
+              <button id="btn-controls" class="secondary-btn" style="font-size: calc(12.5 * var(--u)); padding: calc(11 * var(--u)) 6px">📖 CONTROLS</button>
             </div>
           </div>
+        </section>
 
-          <div id="ui-controls-guide" class="controls-guide"></div>
+        <!-- Controls Guide Modal (Frosted Glass + Mobile/PC Tabs + Diagrams) -->
+        <section id="screen-controls" class="overlay-screen modal-backdrop hidden">
+          <div class="modal-card" style="max-width: calc(365 * var(--u))">
+            <div class="modal-header">
+              <h2 id="ui-controls-title" class="modal-title" style="text-align: left">CONTROLS GUIDE</h2>
+              <button id="btn-controls-close" class="buy-btn">BACK</button>
+            </div>
+
+            <div class="ctrl-tabs">
+              <button id="tab-ctrl-mobile" class="ctrl-tab active">📱 MOBILE</button>
+              <button id="tab-ctrl-pc" class="ctrl-tab">💻 PC</button>
+            </div>
+
+            <div id="ctrl-guide-body" class="ctrl-guide-list"></div>
+          </div>
         </section>
 
         <!-- Dedicated Weapon Loadout Select Screen (2x3 Large Cards) -->

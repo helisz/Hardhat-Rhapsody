@@ -44,6 +44,10 @@ export const TEXT = {
     workshopBtn: '🏗️ WORKSHOP',
     achBtn: '🏆 TROPHIES',
     statsBtn: '📊 RECORDS',
+    controlsBtn: '📖 CONTROLS',
+    controlsTitle: 'CONTROLS GUIDE',
+    tabMobile: '📱 MOBILE',
+    tabPc: '💻 PC',
     controlsGuide:
       '📱 Mobile: Drag horizontally (1:1 relative), swipe up or tap SMASH for Uppercut!<br/>💻 PC: Move mouse, Left-Click Uppercut, Right-Click Skill, Space / Esc Pause',
     touchHint: '👆 Drag to move · Swipe Up or Tap SMASH for Uppercut!',
@@ -111,6 +115,10 @@ export const TEXT = {
     workshopBtn: '🏗️ 工坊',
     achBtn: '🏆 成就',
     statsBtn: '📊 战报',
+    controlsBtn: '📖 操作说明',
+    controlsTitle: '操作指南',
+    tabMobile: '📱 手机触屏',
+    tabPc: '💻 电脑键鼠',
     controlsGuide:
       '📱 手机操作：手指左右相对滑动控钢筋，上滑或点【上挑重击】打出暴击！<br/>💻 电脑操作：鼠标移动控钢筋，左键上挑重击，右键战技，空格 / Esc 调出主菜单',
     touchHint: '👆 左右滑动控钢筋 · 上滑或点右下键【上挑重击】',

@@ -48,6 +48,7 @@ const screenPause = $<HTMLElement>('screen-pause');
 const screenDev = $<HTMLElement>('screen-dev');
 const screenAchievements = $<HTMLElement>('screen-achievements');
 const screenStats = $<HTMLElement>('screen-stats');
+const screenControls = $<HTMLElement>('screen-controls');
 const achToast = $<HTMLElement>('ach-toast');
 const fxRedVignette = $<HTMLElement>('fx-red-vignette');
 const fxHitVignette = $<HTMLElement>('fx-hit-vignette');
@@ -133,7 +134,6 @@ function applyStaticTranslations(): void {
   $('ui-hazard-top').textContent = t('hazardTop');
   $('ui-title-main').textContent = t('titleMain');
   $('ui-title-sub').textContent = t('titleSub');
-  $('ui-tagline').textContent = t('tagline');
   $('ui-lbl-scrap').textContent = t('scrap');
   $('ui-lbl-bp').textContent = t('blueprints');
   $('ui-lbl-best').textContent = t('bestWave');
@@ -144,7 +144,11 @@ function applyStaticTranslations(): void {
   $('btn-workshop').textContent = t('workshopBtn');
   $('btn-achievements').textContent = t('achBtn');
   $('btn-stats').textContent = t('statsBtn');
-  $('ui-controls-guide').innerHTML = t('controlsGuide');
+  $('btn-controls').textContent = t('controlsBtn');
+  $('ui-controls-title').textContent = t('controlsTitle');
+  $('tab-ctrl-mobile').textContent = t('tabMobile');
+  $('tab-ctrl-pc').textContent = t('tabPc');
+  $('btn-controls-close').textContent = t('back');
   $('touch-hint').textContent = t('touchHint');
   $('smash-btn-title').textContent = t('smashTitle');
   $('ui-pause-banner').textContent = t('pauseBanner');
@@ -156,7 +160,7 @@ function applyStaticTranslations(): void {
   $('btn-pause-lang').textContent = t('langToggle');
   $('btn-pause-dev').textContent = t('devBtn');
   $('btn-pause-home').textContent = t('homeBtn');
-  $('btn-lang-title').textContent = getLang() === 'en' ? '中文' : 'EN';
+  $('btn-lang-title').textContent = getLang() === 'en' ? '🌐 中文' : '🌐 EN';
   $('btn-retry').textContent = t('retryBtn');
   $('btn-go-home').textContent = t('goHomeBtn');
   $('btn-workshop-back').textContent = t('backHome');
@@ -872,6 +876,7 @@ function toggleLanguage(): void {
   if (!screenWorkshop.classList.contains('hidden')) renderWorkshop();
   if (!screenAchievements.classList.contains('hidden')) renderAchievements();
   if (!screenStats.classList.contains('hidden')) renderStatsScreen();
+  if (!screenControls.classList.contains('hidden')) renderControlsGuide();
   if (!screenDev.classList.contains('hidden')) renderDevMenu();
 }
 
@@ -998,6 +1003,116 @@ function renderStatsScreen(): void {
     list.appendChild(row);
   });
 }
+
+let activeControlTab: 'mobile' | 'pc' =
+  window.matchMedia('(pointer: coarse)').matches ? 'mobile' : 'pc';
+
+function renderControlsGuide(): void {
+  $('tab-ctrl-mobile').classList.toggle('active', activeControlTab === 'mobile');
+  $('tab-ctrl-pc').classList.toggle('active', activeControlTab === 'pc');
+
+  const body = $('ctrl-guide-body');
+  if (activeControlTab === 'mobile') {
+    body.innerHTML = `
+      <div class="ctrl-guide-item">
+        <div class="ctrl-diagram">
+          <svg viewBox="0 0 60 44">
+            <rect x="10" y="28" width="40" height="6" fill="#f59e0b"/>
+            <path d="M12 16 L48 16 M18 11 L12 16 L18 21 M42 11 L48 16 L42 21" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="ctrl-guide-text">
+          <h4>${pick('1:1 Relative Drag', '1:1 相对位移滑动')}</h4>
+          <p>${pick('Slide left/right anywhere on screen to move the Hardhat Uncle smoothly.', '在屏幕任意位置左右滑动，钢筋按手指位移 1:1 精准跟手移动。')}</p>
+        </div>
+      </div>
+      <div class="ctrl-guide-item">
+        <div class="ctrl-diagram">
+          <svg viewBox="0 0 60 44">
+            <circle cx="30" cy="14" r="6" fill="#fef08a" stroke="#f97316" stroke-width="2"/>
+            <path d="M30 37 L30 22 M23 28 L30 21 L37 28" fill="none" stroke="#facc15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="ctrl-guide-text">
+          <h4>${pick('Swipe Up / Tap UPPERCUT', '上滑 / 点右下【上挑重击】')}</h4>
+          <p>${pick('Trigger when the ball drops close for 2x armor-piercing Smash & deflect Boss bullets!', '球落入发光窗口时触发，伤害翻倍穿甲，还能把 Boss 弹幕打回去！')}</p>
+        </div>
+      </div>
+      <div class="ctrl-guide-item">
+        <div class="ctrl-diagram">
+          <svg viewBox="0 0 60 44">
+            <rect x="8" y="10" width="44" height="24" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+            <path d="M32 14 L25 23 L31 23 L28 31 L36 21 L30 21 Z" fill="#38bdf8"/>
+          </svg>
+        </div>
+        <div class="ctrl-guide-text">
+          <h4>${pick('Tap Bottom-Left SKILL', '点击左下【专属战技】')}</h4>
+          <p>${pick('At 100% energy, unleash your Rebar’s ultimate skill & wipe all Boss bullets!', '能量满 100% 时释放当前钢筋专属大招，并一键清空全场 Boss 子弹！')}</p>
+        </div>
+      </div>
+    `;
+  } else {
+    body.innerHTML = `
+      <div class="ctrl-guide-item">
+        <div class="ctrl-diagram">
+          <svg viewBox="0 0 60 44">
+            <rect x="20" y="7" width="20" height="30" rx="8" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+            <line x1="30" y1="7" x2="30" y2="20" stroke="#94a3b8" stroke-width="1.5"/>
+            <path d="M6 22 L15 22 M45 22 L54 22" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="ctrl-guide-text">
+          <h4>${pick('Mouse Move (or A / D)', '鼠标移动（或 A / D 键）')}</h4>
+          <p>${pick('Rebar follows your cursor horizontally across the site with smooth slide-tilt.', '钢筋直接跟随鼠标水平移动，快速滑步自带倾角控球。')}</p>
+        </div>
+      </div>
+      <div class="ctrl-guide-item">
+        <div class="ctrl-diagram">
+          <svg viewBox="0 0 60 44">
+            <rect x="19" y="6" width="22" height="32" rx="8" fill="#1e293b" stroke="#cbd5e1" stroke-width="2"/>
+            <path d="M20 19 L20 14 Q20 7 29 7 L29 19 Z" fill="#f59e0b"/>
+            <path d="M31 19 L31 7 Q40 7 40 14 L40 19 Z" fill="#38bdf8"/>
+          </svg>
+        </div>
+        <div class="ctrl-guide-text">
+          <h4>${pick('Left-Click = Uppercut · Right-Click = Skill', '左键上挑重击 · 右键专属战技')}</h4>
+          <p>${pick('Left-click (or J) for Uppercut Smash & bullet deflect; Right-click (or E) for Active Skill.', '左键（或 J）发动上挑重击并反打弹幕；右键（或 E）释放满能战技。')}</p>
+        </div>
+      </div>
+      <div class="ctrl-guide-item">
+        <div class="ctrl-diagram">
+          <svg viewBox="0 0 60 44">
+            <rect x="6" y="14" width="48" height="16" fill="#0f172a" stroke="#facc15" stroke-width="2"/>
+            <text x="30" y="25" fill="#fef08a" font-size="9" font-weight="bold" text-anchor="middle" font-family="monospace">SPACE</text>
+          </svg>
+        </div>
+        <div class="ctrl-guide-text">
+          <h4>${pick('SPACE / ESC = Pause Menu', '空格 / ESC = 暂停主菜单')}</h4>
+          <p>${pick('Pause anytime to adjust Game Speed (0.25x–3x), Audio, Language, or Dev Mode.', '随时暂停并调整游戏倍速（0.25x～3x）、音效、语言或开发者模式。')}</p>
+        </div>
+      </div>
+    `;
+  }
+}
+
+$('btn-controls').addEventListener('click', () => {
+  sound.unlock();
+  sound.playMenuBgm();
+  renderControlsGuide();
+  screenControls.classList.remove('hidden');
+});
+$('btn-controls-close').addEventListener('click', () => screenControls.classList.add('hidden'));
+screenControls.addEventListener('click', (e) => {
+  if (e.target === screenControls) screenControls.classList.add('hidden');
+});
+$('tab-ctrl-mobile').addEventListener('click', () => {
+  activeControlTab = 'mobile';
+  renderControlsGuide();
+});
+$('tab-ctrl-pc').addEventListener('click', () => {
+  activeControlTab = 'pc';
+  renderControlsGuide();
+});
 
 $('btn-stats').addEventListener('click', () => {
   screenTitle.classList.add('hidden');

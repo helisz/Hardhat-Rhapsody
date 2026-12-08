@@ -637,6 +637,88 @@ body {
   -webkit-backdrop-filter: blur(4px);
 }
 
+.title-top-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-4 * var(--u));
+}
+
+.lang-pill-btn {
+  height: auto;
+  padding: calc(5 * var(--u)) calc(10 * var(--u));
+  font-size: calc(11.5 * var(--u));
+  border-color: #ca8a04;
+  color: #fef08a;
+}
+
+.ctrl-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(6 * var(--u));
+}
+
+.ctrl-tab {
+  border: 1.5px solid #475569;
+  background: #0f172a;
+  color: #94a3b8;
+  border-radius: 2px;
+  padding: calc(8 * var(--u)) calc(6 * var(--u));
+  font-size: calc(12.5 * var(--u));
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.ctrl-tab.active {
+  border-color: var(--amber);
+  background: rgba(245, 158, 11, 0.22);
+  color: var(--amber-bright);
+}
+
+.ctrl-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+}
+
+.ctrl-guide-item {
+  display: flex;
+  align-items: center;
+  gap: calc(11 * var(--u));
+  background: rgba(11, 17, 29, 0.85);
+  border: 1.5px solid #334155;
+  border-radius: 2px;
+  padding: calc(9 * var(--u)) calc(10 * var(--u));
+}
+
+.ctrl-diagram {
+  width: calc(56 * var(--u));
+  height: calc(44 * var(--u));
+  flex-shrink: 0;
+  background: #162032;
+  border: 1px solid #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ctrl-diagram svg {
+  width: 90%;
+  height: 90%;
+}
+
+.ctrl-guide-text h4 {
+  font-size: calc(13 * var(--u));
+  font-weight: 900;
+  color: var(--amber-bright);
+}
+
+.ctrl-guide-text p {
+  font-size: calc(11 * var(--u));
+  color: #cbd5e1;
+  margin-top: 2px;
+  line-height: 1.38;
+}
+
 .title-hero {
   flex: 1;
   display: flex;
