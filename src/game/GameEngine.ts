@@ -551,8 +551,17 @@ export class GameEngine {
     const smashResonance = this.getBranchCount('smash') >= 3;
     const maxCooldown = BASE_SMASH_COOLDOWN * this.modifiers.smashCooldownMult * (smashResonance ? 0.75 : 1);
     this.smashCooldown = maxCooldown;
-    this.smashAnimTimer = 0.22;
+    this.smashAnimTimer = 0.24;
     this.smashLift = SMASH_LIFT_PX;
+
+    // Emit metallic sparks hugging the rebar perimeter on every Uppercut!
+    const halfW = this.getActiveRebarHalfW();
+    for (let k = -2; k <= 2; k++) {
+      const norm = k * 0.45;
+      const sx = this.paddleX + norm * halfW;
+      const sy = PADDLE_Y - this.smashLift + this.getRebarProfileY(norm);
+      this.spawnParticles(sx, sy, 3, k % 2 === 0 ? 0xfef08a : rebar.accentColor, 170, 120);
+    }
 
     const inWindow = this.isBallInSmashWindow();
     const deflectedCount = this.deflectBossBulletsWithUppercut();
@@ -603,12 +612,13 @@ export class GameEngine {
       this.addSkillEnergy(smashResonance ? 18 : 10);
       sound.smash();
       this.callbacks.onAchievementUnlock('first_smash');
-      this.spawnShockwave(this.ballX, this.ballY, 88, 0xfbbf24);
-      this.spawnParticles(this.ballX, this.ballY, 18, 0xfbbf24, 340);
-      this.spawnFloatingText(this.paddleX, PADDLE_Y - 56, smashResonance ? '🔥 共鸣重击!' : '上挑重击!', '#fde047');
-    } else {
-      // Whiff uppercut (still feels snappy)
-      this.spawnParticles(this.paddleX, PADDLE_Y - 14, 6, rebar.accentColor, 140);
+      this.spawnParticles(this.ballX, this.ballY, 20, 0xfbbf24, 340, 200);
+      this.spawnFloatingText(
+        this.paddleX,
+        PADDLE_Y - 56,
+        smashResonance ? pick('🔥 RESONANCE SMASH!', '🔥 共鸣重击!') : pick('UPPERCUT SMASH!', '上挑重击!'),
+        '#fde047'
+      );
     }
   }
 
@@ -994,23 +1004,6 @@ export class GameEngine {
     }
 
     if (!this.running || this.paused) {
-      // Title screen ambient rising fire & ember particles!
-      if (!this.running && Math.random() < dt * 26) {
-        const fx = PLAYFIELD_LEFT + Math.random() * PLAYFIELD_WIDTH;
-        const fy = LOGICAL_HEIGHT - 16;
-        const col = Math.random() < 0.45 ? 0xf97316 : Math.random() < 0.75 ? 0xfacc15 : 0xef4444;
-        this.particles.push({
-          x: fx,
-          y: fy,
-          vx: (Math.random() - 0.5) * 38,
-          vy: -(95 + Math.random() * 140),
-          size: 3 + Math.random() * 4.5,
-          color: col,
-          life: 1.6 + Math.random() * 1.4,
-          maxLife: 3.0,
-          gravity: -22,
-        });
-      }
       this.updateVfx(dt);
       return;
     }
@@ -3258,11 +3251,11 @@ export class GameEngine {
     for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
     g.stroke({ color: 0x0f172a, width: this.rebarId === 'heavy' ? 22 : 18, cap: 'round', join: 'round' });
 
-    // Main colored steel beam
+    // Main colored steel beam (keeps authentic steel color; no solid gold laser flash)
     g.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
     g.stroke({
-      color: this.smashAnimTimer > 0 ? 0xfef08a : rebar.color,
+      color: rebar.color,
       width: this.rebarId === 'heavy' ? 16 : 12,
       cap: 'round',
       join: 'round',
@@ -3301,20 +3294,20 @@ export class GameEngine {
       g.rect(pts[pts.length - 1].x - 3, pts[pts.length - 1].y - 9, 6, 18).fill({ color: 0xfef3c7 });
     }
 
-    // Uppercut Rebar-Contour Aura Ring (wraps tightly around the active rebar shape!)
+    // Closed metallic contour ring hugging the exact rebar shape (expands outward, zero laser look!)
     if (this.smashAnimTimer > 0) {
-      const auraT = this.smashAnimTimer / 0.22;
-      const expand = (1 - auraT) * 14;
-      g.moveTo(pts[0].x - expand * 0.4, pts[0].y - expand * 0.5);
+      const auraT = this.smashAnimTimer / 0.24;
+      const pad = 10 + (1 - auraT) * 14;
+      g.moveTo(pts[0].x - pad * 0.6, pts[0].y - pad);
       for (let i = 1; i < pts.length; i++) {
-        g.lineTo(pts[i].x, pts[i].y - expand * 0.5);
+        g.lineTo(pts[i].x, pts[i].y - pad);
       }
-      g.stroke({ color: 0xfef08a, width: 5 * auraT + 2, alpha: auraT * 0.9, cap: 'round' });
-      g.ellipse(this.paddleX, baseY, halfW + 14 + expand, 22 + expand * 0.6).stroke({
-        color: 0xf97316,
-        width: 3 * auraT + 1,
-        alpha: auraT * 0.85,
-      });
+      g.lineTo(pts[pts.length - 1].x + pad * 0.6, pts[pts.length - 1].y);
+      for (let i = pts.length - 1; i >= 0; i--) {
+        g.lineTo(pts[i].x, pts[i].y + pad);
+      }
+      g.lineTo(pts[0].x - pad * 0.6, pts[0].y);
+      g.closePath().stroke({ color: 0xe2e8f0, width: 2.5 * auraT + 1, alpha: auraT * 0.85, join: 'round' });
     }
 
     // 2. Side-Profile Hardhat Uncle Sprite (faces left/right with walking leg cycle!)

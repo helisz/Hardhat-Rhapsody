@@ -665,6 +665,20 @@ body {
   -webkit-backdrop-filter: blur(4px);
 }
 
+.title-fire-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.overlay-screen.title-screen > *:not(.title-fire-canvas) {
+  position: relative;
+  z-index: 1;
+}
+
 .title-top-tools {
   display: flex;
   justify-content: space-between;

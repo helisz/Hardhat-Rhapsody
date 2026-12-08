@@ -1305,8 +1305,83 @@ window.addEventListener(
   { passive: true }
 );
 
+// Same-layer crisp fire & ember particle system right behind the Title Logo!
+function startTitleFireParticles(): void {
+  const canvas = $<HTMLCanvasElement>('title-fire-canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  interface Ember {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    size: number;
+    life: number;
+    maxLife: number;
+    color: string;
+  }
+  const embers: Ember[] = [];
+  let last = performance.now();
+
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      canvas.width = Math.round(rect.width * Math.min(2, window.devicePixelRatio || 1));
+      canvas.height = Math.round(rect.height * Math.min(2, window.devicePixelRatio || 1));
+    }
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  const tick = (now: number) => {
+    requestAnimationFrame(tick);
+    if (screenTitle.classList.contains('hidden')) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (canvas.width === 0 || canvas.height === 0) resize();
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Spawn rising sparks from lower half & behind logo
+    if (embers.length < 75 && Math.random() < dt * 42) {
+      const colors = ['#f97316', '#facc15', '#ef4444', '#fde047'];
+      embers.push({
+        x: Math.random() * canvas.width,
+        y: canvas.height + 10,
+        vx: (Math.random() - 0.5) * 48,
+        vy: -(80 + Math.random() * 170),
+        size: (2.5 + Math.random() * 4.5) * (canvas.width / 420),
+        life: 1.6 + Math.random() * 1.8,
+        maxLife: 3.4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      });
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i];
+      e.life -= dt;
+      e.x += (e.vx + Math.sin(now * 0.003 + i) * 18) * dt;
+      e.y += e.vy * dt;
+      if (e.life <= 0 || e.y < -20) {
+        embers.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.min(1, e.life / (e.maxLife * 0.6));
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.fillStyle = e.color;
+      ctx.fillRect(e.x - e.size * 0.5, e.y - e.size * 0.5, e.size, e.size);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  };
+  requestAnimationFrame(tick);
+}
+
 // Boot PixiJS engine
 engine.mount(pixiRoot).then(() => {
   renderTitleScreen();
+  startTitleFireParticles();
   sound.playMenuBgm();
 });
